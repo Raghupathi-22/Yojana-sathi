@@ -35,7 +35,7 @@ YojanaSathi is an end-to-end platform that helps citizens discover the central a
 | [backend/](backend) | Java 21, Spring Boot 3.5, Spring Data JPA, Spring Security, Flyway, MySQL | REST API, eligibility engine, admin API |
 | [ai-service/](ai-service) | Python 3.12+, FastAPI | Understands free text (English/Hindi/Telugu), writes replies, drafts schemes from guideline text. Works offline; uses an LLM only if `LLM_API_KEY` is set |
 | [web/](web) | HTML, CSS, vanilla JS | Citizen website (`index.html`) and admin panel (`admin/`) |
-| [android/](android) | Kotlin, Jetpack Compose, Retrofit | Citizen Android app |
+| [app/](app) (Gradle root) | Kotlin, Jetpack Compose, Retrofit | Citizen Android app |
 | [docs/](docs) | Markdown | [App guide](docs/APP_GUIDE.md) |
 
 **Design choices**
@@ -88,13 +88,15 @@ python -m http.server 5500
 - Admin panel: http://localhost:5500/admin/ (user `admin`, password = `ADMIN_PASSWORD`)
 
 ### 4. Android app
-Open `android/` in Android Studio and run on an emulator. It calls `http://10.0.2.2:8080/` (your PC's backend). Or build from the command line:
+The repository root is the Gradle project (`settings.gradle.kts`, `gradle/libs.versions.toml`, module `app/`). Open the repo root in Android Studio and run on an emulator. It calls `http://10.0.2.2:8080/` (your PC's backend). Or build from the command line at the repo root:
 ```powershell
-cd android
 .\gradlew assembleDebug                                    # emulator
-.\gradlew assembleDebug -PapiBaseUrl=https://api.example.in/   # real phone / production
+.\gradlew assembleDebug -PapiBaseUrl=https://api.example.in/   # real phone / production (or env YOJANA_ANDROID_API_URL)
+.\gradlew assembleRelease                                  # minified release
 ```
-APK: `android/app/build/outputs/apk/debug/app-debug.apk`
+APK: `app/build/outputs/apk/debug/app-debug.apk`
+
+Release signing uses env vars `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`; without them the release APK is unsigned.
 
 > **Corporate networks with TLS inspection (e.g. Zscaler):** if Gradle cannot download plugins, let the JVM use the Windows certificate store:
 > `$env:GRADLE_OPTS="-Djavax.net.ssl.trustStoreType=Windows-ROOT"` and add `"-Dorg.gradle.jvmargs=-Xmx3072m -Djavax.net.ssl.trustStoreType=Windows-ROOT"` to the gradlew command.
@@ -119,6 +121,31 @@ Create a `.env` file next to `docker-compose.yml` (never commit it):
 docker compose up --build
 ```
 - Web: http://localhost:3000 · Admin: http://localhost:3000/admin/ · API: http://localhost:8080
+
+---
+
+## Deploy on Railway (backend + AI in one service)
+
+The root [Dockerfile](Dockerfile) packages the Spring Boot backend **and** the Python AI service in one container: [start.sh](start.sh) runs the AI service on `127.0.0.1:8000` (internal, auto-restarted) and the backend on Railway's `$PORT`.
+
+| Railway service | Source | Settings |
+|---|---|---|
+| **MySQL** | Railway MySQL database | — |
+| **api** | this repo, root directory `/` (uses root `Dockerfile`) | Healthcheck path `/actuator/health`; generate a public domain |
+| **web** *(optional)* | static site from `web/` | Needs its own hosting config |
+
+`api` variables:
+
+| Variable | Value |
+|---|---|
+| `DB_URL` | `jdbc:mysql://${{MySQL.MYSQLHOST}}:${{MySQL.MYSQLPORT}}/${{MySQL.MYSQLDATABASE}}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=UTF-8` |
+| `DB_USERNAME` | `${{MySQL.MYSQLUSER}}` |
+| `DB_PASSWORD` | `${{MySQL.MYSQLPASSWORD}}` |
+| `ADMIN_PASSWORD` | a strong password |
+| `CORS_ALLOWED_ORIGINS` | your web URL(s), comma-separated |
+| `LLM_API_KEY` / `LLM_BASE_URL` / `LLM_MODEL` | optional, for the AI service |
+
+`AI_SERVICE_URL` is preset to `http://127.0.0.1:8000` in the image. Build the Android app with `-PapiBaseUrl=https://<api-domain>/`.
 
 ---
 
@@ -176,7 +203,7 @@ curl -X POST http://localhost:8080/api/eligibility/check -H "Content-Type: appli
 ```powershell
 cd backend;    .\mvnw test                              # 12 tests: eligibility rules + full API with H2 (MySQL mode)
 cd ai-service; .venv\Scripts\python -m pytest -q        # 9 tests: en/hi/te extraction, replies, scheme drafts
-cd android;    .\gradlew testDebugUnitTest              # unit tests
+.\gradlew testDebugUnitTest                                 # unit tests
 ```
 
 ---
