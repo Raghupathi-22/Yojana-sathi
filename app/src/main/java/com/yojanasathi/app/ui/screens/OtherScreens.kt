@@ -85,6 +85,7 @@ fun BrowseScreen(vm: AppViewModel, onOpen: (SchemeMatch) -> Unit) {
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         OutlinedTextField(vm.browseQuery, { vm.searchSchemes(it) }, label = { Text(stringResource(R.string.search)) },
             singleLine = true, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
+        if (vm.browseStale) Text(stringResource(R.string.showing_saved_data), style = MaterialTheme.typography.bodySmall)
         val state = vm.browseState
         when {
             state.error != null && vm.browseResults.isEmpty() ->

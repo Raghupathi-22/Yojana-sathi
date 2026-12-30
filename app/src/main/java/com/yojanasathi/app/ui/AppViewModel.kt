@@ -27,6 +27,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.IOException
+import java.io.InterruptedIOException
 import java.net.UnknownHostException
 import java.util.Locale
 import javax.net.ssl.SSLException
@@ -82,6 +83,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var browseQuery by mutableStateOf("")
     var browseResults by mutableStateOf<List<Scheme>>(emptyList()); private set
     var browseLoaded by mutableStateOf(false); private set
+    var browseStale by mutableStateOf(false); private set
     var browseState by mutableStateOf(OpState()); private set
     private var browseJob: Job? = null
 
@@ -183,18 +185,37 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         browseQuery = query
         browseJob?.cancel()
         browseJob = viewModelScope.launch {
-            delay(300)
+            if (query.isNotBlank()) delay(300)
             browseState = OpState(loading = true)
             try {
-                browseResults = withGetRetry { api.schemes(query.ifBlank { null }, null) }
+                val list = withGetRetry { api.schemes(query.ifBlank { null }, null) }
+                browseResults = list
                 browseLoaded = true
+                browseStale = false
+                if (query.isBlank() && list.isNotEmpty()) {
+                    prefs.edit().putString(SCHEMES_KEY, gson.toJson(list)).apply()
+                }
                 browseState = OpState()
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                browseState = OpState(error = classify(e))
+                // Fall back to the last full list so the screen stays useful offline.
+                val cached = if (query.isBlank() && browseResults.isEmpty()) loadCachedSchemes() else emptyList()
+                if (cached.isNotEmpty()) {
+                    browseResults = cached
+                    browseLoaded = true
+                    browseStale = true
+                    browseState = OpState()
+                } else {
+                    browseState = OpState(error = classify(e))
+                }
             }
         }
     }
+
+    private fun loadCachedSchemes(): List<Scheme> =
+        prefs.getString(SCHEMES_KEY, null)?.let {
+            runCatching { gson.fromJson(it, Array<Scheme>::class.java).toList() }.getOrNull()
+        }.orEmpty()
 
     // ---- Track ----
 
@@ -260,7 +281,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 return block()
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                val transient = e is IOException && e !is UnknownHostException && e !is SSLException
+                // Timeouts are not retried: repeating a 45s wait would leave the screen loading for minutes.
+                val transient = e is IOException && e !is InterruptedIOException &&
+                    e !is UnknownHostException && e !is SSLException
                 if (!transient || attempt >= MAX_GET_RETRIES) throw e
                 attempt++
                 delay(RETRY_BASE_DELAY_MS * attempt)
@@ -270,7 +293,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private companion object {
         const val META_KEY = "meta_json"
-        const val MAX_GET_RETRIES = 2
+        const val SCHEMES_KEY = "schemes_json"
+        const val MAX_GET_RETRIES = 1
         const val RETRY_BASE_DELAY_MS = 600L
     }
 }

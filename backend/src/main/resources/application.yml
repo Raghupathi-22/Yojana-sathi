@@ -9,6 +9,12 @@ spring:
     username: ${DB_USERNAME:${SPRING_DATASOURCE_USERNAME:root}}
     password: ${DB_PASSWORD:${SPRING_DATASOURCE_PASSWORD:root}}
     driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      # Fail fast when the database is unreachable instead of holding requests for the 30s default.
+      connection-timeout: ${DB_POOL_CONNECTION_TIMEOUT_MS:10000}
+      maximum-pool-size: ${DB_POOL_MAX_SIZE:10}
+      minimum-idle: 1
+      max-lifetime: 1500000
   jpa:
     open-in-view: false
     hibernate:

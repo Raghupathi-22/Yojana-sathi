@@ -19,16 +19,24 @@ android {
 
     }
 
-    // Debug builds talk to the host machine as seen from the Android emulator (10.0.2.2).
-    // For a real phone use your computer's LAN IP, or the public HTTPS URL:
-    //   ./gradlew assembleDebug -PapiBaseUrl=https://yojana-sathi-production.up.railway.app/
+    // The default is the public production backend, so a debug APK on a physical phone works out of the box.
+    // For the Android emulator talking to a local backend:
+    //   ./gradlew assembleDebug -PapiBaseUrl=http://10.0.2.2:8080/
     // Release builds always use HTTPS and never fall back to a local address.
     val apiBaseUrlOverride = (project.findProperty("apiBaseUrl") as String?)
         ?: System.getenv("YOJANA_ANDROID_API_URL")
     val productionApiUrl = "https://yojana-sathi-production.up.railway.app/"
     fun withTrailingSlash(url: String) = if (url.endsWith("/")) url else "$url/"
-    val debugApiUrl = withTrailingSlash(apiBaseUrlOverride ?: "http://10.0.2.2:8080/")
+    val debugApiUrl = withTrailingSlash(apiBaseUrlOverride ?: productionApiUrl)
     val releaseApiUrl = withTrailingSlash(apiBaseUrlOverride ?: productionApiUrl)
+    val connectTimeoutSeconds = (project.findProperty("connectTimeoutSeconds") as String?)?.toIntOrNull() ?: 15
+    val readTimeoutSeconds = (project.findProperty("readTimeoutSeconds") as String?)?.toIntOrNull() ?: 30
+    val callTimeoutSeconds = (project.findProperty("callTimeoutSeconds") as String?)?.toIntOrNull() ?: 45
+    defaultConfig {
+        buildConfigField("int", "CONNECT_TIMEOUT_SECONDS", connectTimeoutSeconds.toString())
+        buildConfigField("int", "READ_TIMEOUT_SECONDS", readTimeoutSeconds.toString())
+        buildConfigField("int", "CALL_TIMEOUT_SECONDS", callTimeoutSeconds.toString())
+    }
 
     // Release signing is read from the environment so no keystore secrets live in the repo.
     val releaseKeystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
