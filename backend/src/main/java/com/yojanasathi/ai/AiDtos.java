@@ -44,7 +44,7 @@ public final class AiDtos {
     }
 
     public record ChatResponse(String reply, ChatProfile profile, List<String> missingFields,
-                               EligibilityResponse eligibility, boolean aiAvailable) {
+                               EligibilityResponse eligibility, boolean aiAvailable, String pendingField) {
     }
 
     // ----- Contracts with the Python AI service -----
@@ -53,14 +53,14 @@ public final class AiDtos {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record ExtractResult(ChatProfile profile, List<String> missing) {
+    public record ExtractResult(ChatProfile profile, List<String> missing, String pending, String clarification) {
     }
 
     public record ReplyScheme(String name, String benefitText) {
     }
 
     public record ReplyRequest(String language, List<String> missing, ChatProfile profile,
-                               EligibilityResponse.Summary summary, List<ReplyScheme> schemes) {
+                               EligibilityResponse.Summary summary, List<ReplyScheme> schemes, String clarification) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

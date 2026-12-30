@@ -39,20 +39,21 @@ public class ChatService {
             List<String> missing = extracted.missing() == null ? List.of() : extracted.missing();
 
             if (!missing.isEmpty() || !profile.isComplete()) {
-                String reply = ai.reply(new ReplyRequest(language, missing, profile, null, List.of())).reply();
-                return new ChatResponse(reply, profile, missing, null, true);
+                String reply = ai.reply(new ReplyRequest(language, missing, profile, null, List.of(), extracted.clarification())).reply();
+                String pending = extracted.pending() != null ? extracted.pending() : (missing.isEmpty() ? null : missing.get(0));
+                return new ChatResponse(reply, profile, missing, null, true, pending);
             }
 
             EligibilityResponse eligibility = eligibilityService.check(profile.toCitizenProfile(), "chat");
             List<ReplyScheme> top = eligibility.matches().stream().limit(SCHEMES_IN_REPLY)
                     .map(m -> new ReplyScheme(m.scheme().name(), m.scheme().benefitText())).toList();
-            String reply = ai.reply(new ReplyRequest(language, List.of(), profile, eligibility.summary(), top)).reply();
-            return new ChatResponse(reply, profile, List.of(), eligibility, true);
+            String reply = ai.reply(new ReplyRequest(language, List.of(), profile, eligibility.summary(), top, null)).reply();
+            return new ChatResponse(reply, profile, List.of(), eligibility, true, null);
         } catch (AiClient.AiUnavailableException e) {
             log.warn("AI service unavailable: {}", e.getMessage());
             return new ChatResponse(
                     "Our assistant is busy right now. Please use the 'Check eligibility' form - it works without the assistant.",
-                    known, List.of(), null, false);
+                    known, List.of(), null, false, null);
         }
     }
 }

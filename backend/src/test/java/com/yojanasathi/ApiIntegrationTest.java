@@ -147,6 +147,36 @@ class ApiIntegrationTest {
     }
 
     @Test
+    void exactProductionEligibilityPayloadReturns200() throws Exception {
+        String profile = """
+                {"age": 32, "gender": "MALE", "stateCode": "TS", "annualIncome": 1000000,
+                 "occupation": "FARMER", "socialCategory": "ST", "areaType": "URBAN", "hasDisability": false}
+                """;
+        mvc.perform(post("/api/eligibility/check").contentType(MediaType.APPLICATION_JSON).content(profile))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.matches").isArray())
+                .andExpect(jsonPath("$.summary").exists());
+    }
+
+    @Test
+    void schemeListEndpointsWorkWithAndWithoutFilters() throws Exception {
+        mvc.perform(get("/api/schemes")).andExpect(status().isOk()).andExpect(jsonPath("$").isArray());
+        mvc.perform(get("/api/schemes?q=")).andExpect(status().isOk()).andExpect(jsonPath("$").isArray());
+        mvc.perform(get("/api/schemes?state=TS")).andExpect(status().isOk()).andExpect(jsonPath("$").isArray());
+        mvc.perform(get("/api/schemes?category=AGRICULTURE")).andExpect(status().isOk()).andExpect(jsonPath("$").isArray());
+        mvc.perform(get("/api/schemes/" + schemeId("PM_KISAN"))).andExpect(status().isOk());
+    }
+
+    @Test
+    void versionEndpointIsPublicAndLeaksNoSecrets() throws Exception {
+        String text = mvc.perform(get("/api/version")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.service").value("yojana-sathi-backend"))
+                .andExpect(jsonPath("$.database.reachable").value(true))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(text).doesNotContain("jdbc:").doesNotContain("password");
+    }
+
+    @Test
     void chatFallsBackGracefullyWhenAiServiceIsDown() throws Exception {
         mvc.perform(post("/api/chat").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"message\": \"I am a 40 year old farmer in Telangana\", \"language\": \"en\"}"))

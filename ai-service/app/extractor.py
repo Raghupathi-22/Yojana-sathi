@@ -16,7 +16,8 @@ STATES: dict[str, str] = {
     "jharkhand": "JH", "karnataka": "KA", "kerala": "KL", "ladakh": "LA", "lakshadweep": "LD",
     "madhya pradesh": "MP", "maharashtra": "MH", "manipur": "MN", "meghalaya": "ML", "mizoram": "MZ",
     "nagaland": "NL", "odisha": "OD", "orissa": "OD", "puducherry": "PY", "pondicherry": "PY", "punjab": "PB",
-    "rajasthan": "RJ", "sikkim": "SK", "tamil nadu": "TN", "tamilnadu": "TN", "telangana": "TS", "tripura": "TR",
+    "rajasthan": "RJ", "sikkim": "SK", "tamil nadu": "TN", "tamilnadu": "TN", "telangana": "TS", "telengana": "TS",
+    "telangaana": "TS", "tripura": "TR",
     "uttar pradesh": "UP", "uttarakhand": "UK", "west bengal": "WB", "bengal": "WB",
     # Hindi
     "तेलंगाना": "TS", "आंध्र": "AP", "उत्तर प्रदेश": "UP", "बिहार": "BR", "महाराष्ट्र": "MH", "दिल्ली": "DL",
@@ -46,12 +47,16 @@ OCCUPATIONS: list[tuple[str, str]] = [
     ("HOMEMAKER", r"housewife|homemaker|house wife|gruhini|गृहिणी|గృహిణి"),
     ("RETIRED", r"retired|pensioner|सेवानिवृत्त|రిటైర్"),
     ("UNEMPLOYED", r"unemployed|jobless|no job|no work|berozgar|बेरोजगार|నిరుద్యోగి"),
-    ("SELF_EMPLOYED", r"self[- ]employed|business|shop|dukaan|dukan|vendor|दुकान|व्यापार|వ్యాపారం|షాప్"),
-    ("SALARIED", r"salaried|employee|private job|government job|naukri|office job|नौकरी|ఉద్యోగం"),
+    ("SELF_EMPLOYED", r"self[- ]employed|business|shop|dukaan|dukan|vendor|vyapar|vyaparam|vyaparam|vyapaaram|"
+                      r"दुकान|व्यापार|వ్యాపారం|షాప్"),
+    ("SALARIED", r"salaried|employee|private job|government job|naukri|office job|software|developer|programmer|"
+                 r"it professional|it employee|techie|udyogam|नौकरी|ఉద్యోగం"),
 ]
 
-FEMALE = r"\b(woman|women|female|lady|girl|mother|widow|wife|mahila|aurat)\b|महिला|स्त्री|औरत|मैं लड़की|మహిళ|స్త్రీ|అమ్మాయి"
-MALE = r"\b(man|male|boy|gent|husband|father|purush)\b|पुरुष|आदमी|పురుషుడు|అబ్బాయి"
+FEMALE = (r"\b(woman|women|female|lady|girl|mother|widow|wife|mahila|aurat|stree|ladki|ammayi|aadavaru|aadavallu)\b"
+          r"|महिला|स्त्री|औरत|मैं लड़की|लड़की|మహిళ|స్త్రీ|అమ్మాయి")
+MALE = (r"\b(man|male|boy|gent|husband|father|purush|mard|aadmi|admi|ladka|abbayi|magavaru|magavadu|purushudu)\b"
+        r"|पुरुष|आदमी|मर्द|लड़का|పురుషుడు|అబ్బాయి")
 
 CATEGORIES: list[tuple[str, str]] = [
     ("SC", r"\bsc\b|scheduled caste|dalit|अनुसूचित जाति|ఎస్సీ"),
@@ -133,10 +138,13 @@ def extract_income(text: str) -> Optional[int]:
 def extract_state(text: str) -> Optional[str]:
     lowered = text.lower()
     for name in sorted(STATES, key=len, reverse=True):
-        if name in lowered:
+        # Whole-word match for Latin names so short names never match inside other words.
+        pattern = rf"\b{re.escape(name)}\b" if name.isascii() else re.escape(name)
+        if re.search(pattern, lowered):
             return STATES[name]
     for city, code in CITIES.items():
-        if city in lowered:
+        pattern = rf"\b{re.escape(city)}\b" if city.isascii() else re.escape(city)
+        if re.search(pattern, lowered):
             return code
     return None
 
@@ -192,6 +200,101 @@ def extract(text: str) -> dict:
         "hasDisability": extract_disability(text),
     }
     return {k: v for k, v in found.items() if v is not None}
+
+
+STATE_CODES = set(STATES.values())
+BARE_NUMBER_RE = re.compile(r"^\s*(?:₹|rs\.?)?\s*(\d[\d,]*)\s*[.!]?\s*$", re.IGNORECASE)
+YES_RE = r"^\s*(yes|y|yeah|yep|haan|han|ha|avunu|అవును|हाँ|हां|जी हाँ)\s*[.!]?\s*$"
+NO_RE = r"^\s*(no|n|nope|nahi|nahin|kaadu|kadu|లేదు|కాదు|नहीं|नही)\s*[.!]?\s*$"
+
+
+def _bare_number(segment: str) -> Optional[int]:
+    m = BARE_NUMBER_RE.match(segment)
+    if not m:
+        return None
+    try:
+        return int(m.group(1).replace(",", ""))
+    except ValueError:
+        return None
+
+
+def _answer_for(expecting: str, text: str, found: dict) -> tuple[dict, Optional[str]]:
+    """Interprets a short reply as the answer to the question that was just asked."""
+    stripped = text.strip()
+    if expecting == "age":
+        n = _bare_number(stripped)
+        if n is None:
+            return {}, None
+        return ({"age": n}, None) if 1 <= n <= 120 else ({}, "age_invalid")
+    if expecting == "annualIncome":
+        n = _bare_number(stripped)
+        if n is None:
+            return {}, None
+        if n == 0 or n >= 1000:
+            return {"annualIncome": n}, None
+        # "10" could mean 10 thousand or 10 lakh: never guess.
+        return {}, "income_unit"
+    if expecting == "gender":
+        token = stripped.lower().rstrip(".!")
+        if token in ("m", "he", "him"):
+            return {"gender": "MALE"}, None
+        if token in ("f", "she", "her"):
+            return {"gender": "FEMALE"}, None
+        return {}, None
+    if expecting == "stateCode":
+        token = stripped.upper().rstrip(".!")
+        if token == "TG":
+            return {"stateCode": "TS"}, None
+        if token in STATE_CODES:
+            return {"stateCode": token}, None
+        return {}, None
+    if expecting == "hasDisability":
+        if re.match(YES_RE, stripped, re.IGNORECASE):
+            return {"hasDisability": True}, None
+        if re.match(NO_RE, stripped, re.IGNORECASE):
+            return {"hasDisability": False}, None
+    return {}, None
+
+
+def _loose_numbers(text: str, known: dict, found: dict) -> dict:
+    """Comma separated bare numbers, e.g. '32, telangana, software': 1-120 is an age, 1000+ is an income."""
+    result: dict = {}
+    for segment in re.split(r"[,;\n]+", text):
+        n = _bare_number(segment)
+        if n is None:
+            continue
+        have_age = "age" in known or "age" in found or "age" in result
+        have_income = "annualIncome" in known or "annualIncome" in found or "annualIncome" in result
+        if not have_age and 1 <= n <= 120:
+            result["age"] = n
+        elif not have_income and n >= 1000:
+            result["annualIncome"] = n
+    return result
+
+
+def extract_turn(text: str, known: Optional[dict] = None) -> tuple[dict, Optional[str], Optional[str]]:
+    """Understands one chat message given what is already known.
+
+    Returns (new fields, clarification key or None, field that was being asked about).
+    The question being answered is always the first missing field, so a bare "32" after
+    "How old are you?" is an age, and a bare "100000" after the income question is an income.
+    """
+    known = {k: v for k, v in (known or {}).items() if v is not None}
+    pending = (missing_fields(known) or [None])[0]
+    found = extract(text)
+    clarification: Optional[str] = None
+
+    if pending and pending not in found:
+        answer, clarification = _answer_for(pending, text, found)
+        found.update(answer)
+        if answer:
+            clarification = None
+    for key, value in _loose_numbers(text, known, found).items():
+        found.setdefault(key, value)
+    if clarification is None and pending and not found:
+        # Nothing usable at all in this message.
+        clarification = f"{pending}_unclear"
+    return found, clarification, pending
 
 
 def merge(known: dict, found: dict) -> dict:

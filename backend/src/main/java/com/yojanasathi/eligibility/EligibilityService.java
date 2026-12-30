@@ -31,7 +31,8 @@ public class EligibilityService {
         this.checkRepository = checkRepository;
     }
 
-    @Transactional
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(EligibilityService.class);
+
     public EligibilityResponse check(CitizenProfile profile, String channel) {
         List<SchemeMatch> matches = schemeRepository.findByActiveTrueOrderByNameAsc().stream()
                 .map(s -> evaluate(s, profile))
@@ -40,9 +41,14 @@ public class EligibilityService {
                         .thenComparing(m -> m.scheme().name()))
                 .toList();
 
-        checkRepository.save(new EligibilityCheck(profile.normalizedState(),
-                profile.occupation() == null ? null : profile.occupation().name(),
-                ageBand(profile.age()), channel, matches.size()));
+        try {
+            checkRepository.save(new EligibilityCheck(profile.normalizedState(),
+                    profile.occupation() == null ? null : profile.occupation().name(),
+                    ageBand(profile.age()), channel, matches.size()));
+        } catch (RuntimeException e) {
+            // Anonymous statistics must never block the citizen's result.
+            log.warn("Could not store eligibility statistics: {}", e.toString());
+        }
 
         return new EligibilityResponse(summarize(matches), matches);
     }

@@ -46,6 +46,9 @@ class ExtractResponse(BaseModel):
     profile: Profile
     missing: list[str]
     engine: str
+    pending: Optional[str] = None
+    completed: list[str] = []
+    clarification: Optional[str] = None
 
 
 class ReplyScheme(BaseModel):
@@ -68,6 +71,7 @@ class ReplyRequest(BaseModel):
     profile: Optional[Profile] = None
     summary: Optional[Summary] = None
     schemes: list[ReplyScheme] = []
+    clarification: Optional[str] = None
 
 
 class ReplyResponse(BaseModel):
@@ -110,7 +114,7 @@ def health() -> dict:
 @app.post("/v1/extract-profile", response_model=ExtractResponse)
 def extract_profile(request: ExtractRequest) -> ExtractResponse:
     known = request.known.model_dump(exclude_none=True) if request.known else {}
-    found = extractor.extract(request.text)
+    found, clarification, pending = extractor.extract_turn(request.text, known)
     engine = "rules"
 
     if llm.enabled():
@@ -125,16 +129,21 @@ def extract_profile(request: ExtractRequest) -> ExtractResponse:
             engine = "llm+rules"
             for key, value in _clean_llm_profile(raw).items():
                 found.setdefault(key, value)
+            if found:
+                clarification = None
 
     profile = extractor.merge(known, found)
-    return ExtractResponse(profile=Profile(**profile), missing=extractor.missing_fields(profile), engine=engine)
+    missing = extractor.missing_fields(profile)
+    return ExtractResponse(
+        profile=Profile(**profile), missing=missing, engine=engine,
+        pending=missing[0] if missing else None, completed=sorted(profile), clarification=clarification)
 
 
 @app.post("/v1/reply", response_model=ReplyResponse)
 def reply(request: ReplyRequest) -> ReplyResponse:
     profile = request.profile.model_dump(exclude_none=True) if request.profile else {}
     if request.missing:
-        fallback = replies.question_reply(request.language, request.missing, profile)
+        fallback = replies.question_reply(request.language, request.missing, profile, request.clarification)
     else:
         fallback = replies.result_reply(request.language, request.summary.model_dump() if request.summary else None,
                                         [s.model_dump() for s in request.schemes])

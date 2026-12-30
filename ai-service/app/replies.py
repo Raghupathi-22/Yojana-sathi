@@ -27,6 +27,36 @@ QUESTIONS = {
     },
 }
 
+CLARIFY = {
+    "en": {
+        "age_invalid": "That age does not look right. Please type your age in years, between 1 and 120.",
+        "age_unclear": "I did not catch your age. Please type just the number, for example 32.",
+        "income_unit": "Please add a unit so I do not guess, for example 10 lakh, 50 thousand, or 12000 per month.",
+        "annualIncome_unclear": "I did not catch the income. Try for example 1.5 lakh, or 12000 per month.",
+        "stateCode_unclear": "I did not recognise the state. Please type the full state name, for example Telangana.",
+        "gender_unclear": "Please reply with man or woman.",
+        "occupation_unclear": "I did not recognise the work. Please choose one, for example farmer, student, business or job.",
+    },
+    "hi": {
+        "age_invalid": "यह उम्र सही नहीं लगती। कृपया 1 से 120 के बीच अपनी उम्र लिखें।",
+        "age_unclear": "मैं आपकी उम्र समझ नहीं पाया। कृपया सिर्फ़ संख्या लिखें, जैसे 32।",
+        "income_unit": "अंदाज़ा न लगाना पड़े, इसलिए इकाई जोड़ें, जैसे 10 लाख, 50 हजार, या 12000 प्रति माह।",
+        "annualIncome_unclear": "मैं आय समझ नहीं पाया। जैसे लिखें: 1.5 लाख, या 12000 प्रति माह।",
+        "stateCode_unclear": "मैं राज्य पहचान नहीं पाया। कृपया पूरा नाम लिखें, जैसे तेलंगाना।",
+        "gender_unclear": "कृपया पुरुष या महिला लिखें।",
+        "occupation_unclear": "मैं काम पहचान नहीं पाया। कृपया चुनें, जैसे किसान, छात्र, व्यापार या नौकरी।",
+    },
+    "te": {
+        "age_invalid": "ఈ వయస్సు సరిగా లేదు. దయచేసి 1 నుండి 120 మధ్య మీ వయస్సు టైప్ చేయండి.",
+        "age_unclear": "మీ వయస్సు అర్థం కాలేదు. దయచేసి సంఖ్య మాత్రమే టైప్ చేయండి, ఉదా: 32.",
+        "income_unit": "ఊహించకుండా ఉండేందుకు యూనిట్ చేర్చండి, ఉదా: 10 లక్షలు, 50 వేలు, లేదా నెలకు 12000.",
+        "annualIncome_unclear": "ఆదాయం అర్థం కాలేదు. ఉదా: 1.5 లక్షలు, లేదా నెలకు 12000.",
+        "stateCode_unclear": "రాష్ట్రం గుర్తించలేకపోయాను. దయచేసి పూర్తి పేరు టైప్ చేయండి, ఉదా: తెలంగాణ.",
+        "gender_unclear": "దయచేసి పురుషుడు లేదా మహిళ అని చెప్పండి.",
+        "occupation_unclear": "పని గుర్తించలేకపోయాను. దయచేసి ఎంచుకోండి, ఉదా: రైతు, విద్యార్థి, వ్యాపారం, ఉద్యోగం.",
+    },
+}
+
 TEXT = {
     "en": {
         "greeting": "Namaste! I'll help you find government schemes you can get.",
@@ -102,12 +132,13 @@ def _noted(profile: dict, lang: str) -> str:
     return f"{t['noted']}: " + ", ".join(parts) + "." if parts else ""
 
 
-def question_reply(language: Optional[str], missing: list[str], profile: dict) -> str:
+def question_reply(language: Optional[str], missing: list[str], profile: dict, clarification: Optional[str] = None) -> str:
     lang = _lang(language)
     noted = _noted(profile, lang)
     question = QUESTIONS[lang].get(missing[0], "") if missing else ""
+    hint = CLARIFY[lang].get(clarification or "", "")
     opening = noted if noted else TEXT[lang]["greeting"]
-    return f"{opening}\n{question}".strip()
+    return "\n".join(part for part in (hint or opening, question) if part).strip()
 
 
 def result_reply(language: Optional[str], summary: Optional[dict], schemes: list[dict]) -> str:

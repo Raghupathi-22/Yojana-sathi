@@ -39,7 +39,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.GET, "/api/schemes/**", "/api/meta", "/api/applications/track/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/schemes/**", "/api/meta", "/api/version", "/api/applications/track/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/eligibility/check", "/api/applications", "/api/chat").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/info", "/error").permitAll()
                         .anyRequest().denyAll())

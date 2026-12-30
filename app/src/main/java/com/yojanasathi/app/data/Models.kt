@@ -60,6 +60,7 @@ data class ChatResponse(
     val missingFields: List<String>?,
     val eligibility: EligibilityResponse?,
     val aiAvailable: Boolean,
+    val pendingField: String? = null,
 )
 
 data class ApplyRequest(
