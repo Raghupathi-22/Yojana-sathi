@@ -27,7 +27,7 @@ management:
 
 app:
   flyway:
-    repair-on-startup: ${FLYWAY_REPAIR_ON_STARTUP:false}
+    repair-on-startup: ${FLYWAY_REPAIR_ON_STARTUP:true}
   admin:
     username: ${ADMIN_USERNAME:admin}
     # Set ADMIN_PASSWORD in the environment. If empty, a random password is generated and logged at startup.

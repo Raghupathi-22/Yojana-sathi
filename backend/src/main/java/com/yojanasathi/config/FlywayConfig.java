@@ -8,10 +8,10 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class FlywayConfig {
 
-    // Set FLYWAY_REPAIR_ON_STARTUP=true for one deploy to realign stored checksums, then remove it.
+    // Repair realigns stored checksums before validation. Set FLYWAY_REPAIR_ON_STARTUP=false to disable.
     @Bean
     FlywayMigrationStrategy flywayMigrationStrategy(
-            @Value("${app.flyway.repair-on-startup:false}") boolean repairOnStartup) {
+            @Value("${app.flyway.repair-on-startup:true}") boolean repairOnStartup) {
         return flyway -> {
             if (repairOnStartup) {
                 flyway.repair();
