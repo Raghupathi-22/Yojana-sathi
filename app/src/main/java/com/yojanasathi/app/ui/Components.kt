@@ -1,11 +1,15 @@
 package com.yojanasathi.app.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenuItem
@@ -14,6 +18,7 @@ import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,7 +33,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.yojanasathi.app.R
 import com.yojanasathi.app.data.EligibilityResponse
+import com.yojanasathi.app.data.ErrorKind
 import com.yojanasathi.app.data.SchemeMatch
+import com.yojanasathi.app.data.UiError
 import com.yojanasathi.app.data.rupees
 import com.yojanasathi.app.ui.theme.Green
 import com.yojanasathi.app.ui.theme.TealDark
@@ -115,3 +122,54 @@ fun ErrorText(message: String?) {
         Text(message, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(vertical = 8.dp))
     }
 }
+
+/** Error message for a failed operation, with a retry button when retrying makes sense. */
+@Composable
+fun ErrorPanel(error: UiError?, onRetry: (() -> Unit)?, modifier: Modifier = Modifier) {
+    if (error == null) return
+    val text = error.detail?.takeIf { error.kind == ErrorKind.BAD_REQUEST } ?: stringResource(error.kind.messageRes)
+    Column(modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(text, color = MaterialTheme.colorScheme.error)
+        if (onRetry != null && error.kind.retryable) {
+            OutlinedButton(onClick = onRetry) { Text(stringResource(R.string.retry)) }
+        }
+    }
+}
+
+@Composable
+fun EmptyState(message: String, modifier: Modifier = Modifier) {
+    Text(
+        message,
+        style = MaterialTheme.typography.bodyLarge,
+        color = Color(0xFF6B7280),
+        modifier = modifier.fillMaxWidth().padding(24.dp),
+    )
+}
+
+/** Grey placeholder cards shown while a list loads (static, to avoid distracting animation). */
+@Composable
+fun SkeletonList(count: Int = 4, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        repeat(count) {
+            Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SkeletonBar(0.35f, 10)
+                    SkeletonBar(0.8f, 16)
+                    SkeletonBar(0.55f, 14)
+                    SkeletonBar(1f, 10)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SkeletonBar(fraction: Float, height: Int) {
+    Box(
+        Modifier
+            .fillMaxWidth(fraction)
+            .height(height.dp)
+            .background(Color(0xFFE5E7EB), RoundedCornerShape(4.dp)),
+    )
+}
+

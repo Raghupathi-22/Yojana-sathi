@@ -1,24 +1,35 @@
 package com.yojanasathi.app.ui
 
+import android.app.Application
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.ViewModel
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.google.gson.Gson
 import com.yojanasathi.app.data.ApiClient
 import com.yojanasathi.app.data.ApplyRequest
 import com.yojanasathi.app.data.ChatRequest
 import com.yojanasathi.app.data.CitizenProfile
 import com.yojanasathi.app.data.EligibilityResponse
+import com.yojanasathi.app.data.ErrorClassifier
 import com.yojanasathi.app.data.Meta
 import com.yojanasathi.app.data.Scheme
 import com.yojanasathi.app.data.SchemeMatch
 import com.yojanasathi.app.data.TrackingResponse
+import com.yojanasathi.app.data.UiError
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.io.IOException
+import java.net.UnknownHostException
 import java.util.Locale
+import javax.net.ssl.SSLException
 
 data class ChatMessage(val text: String, val fromUser: Boolean)
 
@@ -41,93 +52,225 @@ data class ProfileForm(
     }
 }
 
-class AppViewModel : ViewModel() {
+/** Loading/error state of one operation. Each screen owns its own, so one failure never shows up on another screen. */
+data class OpState(val loading: Boolean = false, val error: UiError? = null)
+
+class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val api = ApiClient.service
+    private val gson = Gson()
+    private val prefs = app.getSharedPreferences("yojana_cache", Context.MODE_PRIVATE)
 
     /** Chat replies follow the phone language when we support it. */
     val language: String = Locale.getDefault().language.let { if (it in setOf("hi", "te")) it else "en" }
 
-    var meta by mutableStateOf<Meta?>(null); private set
-    var loading by mutableStateOf(false); private set
-    var error by mutableStateOf<String?>(null)
+    var meta by mutableStateOf<Meta?>(loadCachedMeta()); private set
+    var metaStale by mutableStateOf(false); private set
+    var metaState by mutableStateOf(OpState()); private set
 
     var form by mutableStateOf(ProfileForm())
     var eligibility by mutableStateOf<EligibilityResponse?>(null); private set
+    var eligibilityState by mutableStateOf(OpState()); private set
     var selected by mutableStateOf<SchemeMatch?>(null)
 
     val chatMessages = mutableStateListOf<ChatMessage>()
     private var chatProfile: CitizenProfile? = null
+    private var lastChatText: String? = null
     var chatEligibility by mutableStateOf<EligibilityResponse?>(null); private set
+    var chatState by mutableStateOf(OpState()); private set
+    var chatAiUnavailable by mutableStateOf(false); private set
 
     var browseQuery by mutableStateOf("")
     var browseResults by mutableStateOf<List<Scheme>>(emptyList()); private set
+    var browseLoaded by mutableStateOf(false); private set
+    var browseState by mutableStateOf(OpState()); private set
     private var browseJob: Job? = null
 
     var tracking by mutableStateOf<TrackingResponse?>(null); private set
-    var applied by mutableStateOf<TrackingResponse?>(null)
+    var trackState by mutableStateOf(OpState()); private set
+    private var lastTrackCode: String? = null
+
+    var applied by mutableStateOf<TrackingResponse?>(null); private set
+    var applyState by mutableStateOf(OpState()); private set
 
     init {
         loadMeta()
     }
 
-    fun loadMeta() = launch { meta = api.meta() }
+    // ---- Metadata (cached; refreshed in the background) ----
+
+    fun loadMeta() {
+        viewModelScope.launch {
+            metaState = OpState(loading = true)
+            try {
+                val fresh = withGetRetry { api.meta() }
+                meta = fresh
+                metaStale = false
+                prefs.edit().putString(META_KEY, gson.toJson(fresh)).apply()
+                metaState = OpState()
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                // Keep showing cached metadata; only surface an error when there is nothing to show.
+                metaStale = meta != null
+                metaState = OpState(error = if (meta == null) classify(e) else null)
+            }
+        }
+    }
+
+    private fun loadCachedMeta(): Meta? =
+        prefs.getString(META_KEY, null)?.let { runCatching { gson.fromJson(it, Meta::class.java) }.getOrNull() }
+
+    // ---- Eligibility (POST: never retried automatically) ----
 
     fun checkEligibility(onDone: () -> Unit) {
         val profile = form.toProfile() ?: return
-        launch {
-            eligibility = api.check(profile)
-            onDone()
+        viewModelScope.launch {
+            eligibilityState = OpState(loading = true)
+            try {
+                eligibility = api.check(profile)
+                eligibilityState = OpState()
+                onDone()
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                eligibilityState = OpState(error = classify(e))
+            }
         }
     }
+
+    // ---- Chat (POST: the user retries explicitly) ----
 
     fun resetChat(welcome: String) {
         chatMessages.clear()
         chatProfile = null
         chatEligibility = null
+        lastChatText = null
+        chatAiUnavailable = false
+        chatState = OpState()
         chatMessages.add(ChatMessage(welcome, fromUser = false))
     }
 
     fun sendChat(text: String) {
         if (text.isBlank()) return
         chatMessages.add(ChatMessage(text.trim(), fromUser = true))
-        launch {
-            val response = api.chat(ChatRequest(text.trim(), language, chatProfile))
-            chatProfile = response.profile ?: chatProfile
-            chatMessages.add(ChatMessage(response.reply.orEmpty(), fromUser = false))
-            response.eligibility?.let { chatEligibility = it }
+        submitChat(text.trim())
+    }
+
+    fun retryChat() {
+        lastChatText?.let { submitChat(it) }
+    }
+
+    private fun submitChat(text: String) {
+        lastChatText = text
+        viewModelScope.launch {
+            chatState = OpState(loading = true)
+            try {
+                val response = api.chat(ChatRequest(text, language, chatProfile))
+                chatProfile = response.profile ?: chatProfile
+                chatMessages.add(ChatMessage(response.reply.orEmpty(), fromUser = false))
+                response.eligibility?.let { chatEligibility = it }
+                chatAiUnavailable = !response.aiAvailable
+                lastChatText = null
+                chatState = OpState()
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                chatState = OpState(error = classify(e, forChat = true))
+            }
         }
     }
+
+    // ---- Browse ----
 
     fun searchSchemes(query: String) {
         browseQuery = query
         browseJob?.cancel()
         browseJob = viewModelScope.launch {
             delay(300)
-            runCatching { api.schemes(query.ifBlank { null }, null) }
-                .onSuccess { browseResults = it }
-                .onFailure { error = ApiClient.messageFor(it) }
+            browseState = OpState(loading = true)
+            try {
+                browseResults = withGetRetry { api.schemes(query.ifBlank { null }, null) }
+                browseLoaded = true
+                browseState = OpState()
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                browseState = OpState(error = classify(e))
+            }
         }
     }
 
-    fun track(code: String) = launch { tracking = api.track(code.trim()) }
+    // ---- Track ----
 
-    fun apply(schemeId: Long, name: String, phone: String, state: String, district: String) = launch {
-        applied = api.apply(ApplyRequest(schemeId, name.trim(), phone.trim(), state, district.trim(), language, true))
+    fun track(code: String) {
+        lastTrackCode = code.trim()
+        viewModelScope.launch {
+            trackState = OpState(loading = true)
+            tracking = null
+            try {
+                tracking = withGetRetry { api.track(code.trim()) }
+                trackState = OpState()
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                trackState = OpState(error = classify(e))
+            }
+        }
+    }
+
+    fun retryTrack() {
+        lastTrackCode?.let { track(it) }
+    }
+
+    // ---- Apply (POST: never retried automatically) ----
+
+    fun apply(schemeId: Long, name: String, phone: String, state: String, district: String) {
+        viewModelScope.launch {
+            applyState = OpState(loading = true)
+            try {
+                applied = api.apply(ApplyRequest(schemeId, name.trim(), phone.trim(), state, district.trim(), language, true))
+                applyState = OpState()
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                applyState = OpState(error = classify(e))
+            }
+        }
+    }
+
+    fun resetApply() {
+        applied = null
+        applyState = OpState()
     }
 
     /** The state to prefill in the apply form: from the eligibility form or the chat. */
     fun knownState(): String = form.stateCode.ifBlank { chatProfile?.stateCode.orEmpty() }
 
-    private fun launch(block: suspend () -> Unit): Job = viewModelScope.launch {
-        loading = true
-        error = null
-        try {
-            block()
-        } catch (e: Exception) {
-            if (e is kotlinx.coroutines.CancellationException) throw e
-            error = ApiClient.messageFor(e)
-        } finally {
-            loading = false
+    // ---- Helpers ----
+
+    private fun classify(e: Throwable, forChat: Boolean = false): UiError =
+        ErrorClassifier.classify(e, ::isOnline, forChat)
+
+    private fun isOnline(): Boolean {
+        val cm = getApplication<Application>().getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            ?: return true
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
+
+    /** Retries idempotent GET requests on transient connection errors. Never use this for POST. */
+    private suspend fun <T> withGetRetry(block: suspend () -> T): T {
+        var attempt = 0
+        while (true) {
+            try {
+                return block()
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                val transient = e is IOException && e !is UnknownHostException && e !is SSLException
+                if (!transient || attempt >= MAX_GET_RETRIES) throw e
+                attempt++
+                delay(RETRY_BASE_DELAY_MS * attempt)
+            }
         }
+    }
+
+    private companion object {
+        const val META_KEY = "meta_json"
+        const val MAX_GET_RETRIES = 2
+        const val RETRY_BASE_DELAY_MS = 600L
     }
 }

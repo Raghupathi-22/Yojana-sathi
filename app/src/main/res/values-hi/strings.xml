@@ -69,4 +69,23 @@
     <string name="occ_HOMEMAKER">गृहिणी</string>
     <string name="occ_UNEMPLOYED">बेरोज़गार</string>
     <string name="occ_RETIRED">सेवानिवृत्त</string>
+    <string name="retry">पुनः प्रयास करें</string>
+    <string name="try_again">फिर से कोशिश करें</string>
+    <string name="thinking">सोच रहा है…</string>
+    <string name="no_schemes_found">कोई योजना नहीं मिली। दूसरी खोज आज़माएँ।</string>
+    <string name="showing_saved_data">सहेजा हुआ डेटा दिखाया जा रहा है। अभी रिफ्रेश नहीं हो सका।</string>
+    <string name="err_no_network">इंटरनेट कनेक्शन नहीं है। वाई-फाई या मोबाइल डेटा जाँचें और फिर प्रयास करें।</string>
+    <string name="err_dns">सर्वर नहीं मिला। कनेक्शन जाँचें या थोड़ी देर बाद प्रयास करें।</string>
+    <string name="err_timeout">सर्वर ने जवाब देने में बहुत समय लिया। कृपया फिर प्रयास करें।</string>
+    <string name="err_tls">सर्वर से सुरक्षित कनेक्शन नहीं बन सका।</string>
+    <string name="err_backend_unavailable">सेवा अभी उपलब्ध नहीं है। कृपया थोड़ी देर में प्रयास करें।</string>
+    <string name="err_unauthorized">आपको यह करने की अनुमति नहीं है।</string>
+    <string name="err_not_found">इस अनुरोध के लिए कुछ नहीं मिला।</string>
+    <string name="err_rate_limited">बहुत अधिक अनुरोध। कृपया एक मिनट रुककर प्रयास करें।</string>
+    <string name="err_server">हमारे सर्वर पर कुछ गड़बड़ हुई। कृपया बाद में प्रयास करें।</string>
+    <string name="err_bad_request">कृपया दर्ज की गई जानकारी जाँचें और फिर प्रयास करें।</string>
+    <string name="err_parse">सर्वर से अप्रत्याशित उत्तर मिला।</string>
+    <string name="err_ai_unavailable">सहायक अभी उपलब्ध नहीं है। कृपया फिर प्रयास करें।</string>
+    <string name="err_ai_unavailable_note">AI सहायक उपलब्ध नहीं है, इसलिए सरल मोड उपयोग हो रहा है।</string>
+    <string name="err_unknown">कुछ गड़बड़ हुई। कृपया फिर प्रयास करें।</string>
 </resources>

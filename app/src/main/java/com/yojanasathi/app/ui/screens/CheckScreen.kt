@@ -10,6 +10,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -27,7 +28,9 @@ import androidx.compose.ui.unit.dp
 import com.yojanasathi.app.R
 import com.yojanasathi.app.ui.AppViewModel
 import com.yojanasathi.app.ui.Dropdown
+import com.yojanasathi.app.ui.ErrorPanel
 import com.yojanasathi.app.ui.ErrorText
+import com.yojanasathi.app.ui.SkeletonList
 
 @Composable
 fun CheckScreen(vm: AppViewModel, onResults: () -> Unit) {
@@ -49,10 +52,10 @@ fun CheckScreen(vm: AppViewModel, onResults: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (meta == null) {
-            ErrorText(vm.error)
-            if (vm.loading) CircularProgressIndicator() else Button(onClick = { vm.loadMeta() }) { Text("Retry") }
+            if (vm.metaState.loading) SkeletonList(count = 3) else ErrorPanel(vm.metaState.error, onRetry = { vm.loadMeta() })
             return@Column
         }
+        if (vm.metaStale) Text(stringResource(R.string.showing_saved_data), style = MaterialTheme.typography.bodySmall)
         OutlinedTextField(
             value = form.age, onValueChange = { vm.form = form.copy(age = it.filter(Char::isDigit).take(3)) },
             label = { Text(stringResource(R.string.age)) }, singleLine = true,
@@ -79,16 +82,18 @@ fun CheckScreen(vm: AppViewModel, onResults: () -> Unit) {
             Switch(checked = form.hasDisability, onCheckedChange = { vm.form = form.copy(hasDisability = it) })
         }
         if (showMissing && form.toProfile() == null) ErrorText(stringResource(R.string.fill_all))
-        ErrorText(vm.error)
+        ErrorPanel(vm.eligibilityState.error, onRetry = null)
         Button(
             onClick = {
                 showMissing = true
                 if (form.toProfile() != null) vm.checkEligibility(onResults)
             },
-            enabled = !vm.loading,
+            enabled = !vm.eligibilityState.loading,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            if (vm.loading) CircularProgressIndicator(Modifier.padding(4.dp)) else Text(stringResource(R.string.show_schemes))
+            if (vm.eligibilityState.loading) CircularProgressIndicator(Modifier.padding(4.dp)) else Text(
+                stringResource(if (vm.eligibilityState.error != null) R.string.try_again else R.string.show_schemes),
+            )
         }
     }
 }

@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -31,7 +32,9 @@ import androidx.compose.ui.unit.dp
 import com.yojanasathi.app.R
 import com.yojanasathi.app.data.SchemeMatch
 import com.yojanasathi.app.ui.AppViewModel
-import com.yojanasathi.app.ui.ErrorText
+import com.yojanasathi.app.ui.EmptyState
+import com.yojanasathi.app.ui.ErrorPanel
+import com.yojanasathi.app.ui.SkeletonList
 import com.yojanasathi.app.ui.theme.Teal
 
 @Composable
@@ -58,7 +61,9 @@ fun ChatScreen(vm: AppViewModel, onShowResults: () -> Unit) {
                 }
             }
         }
-        ErrorText(vm.error)
+        if (vm.chatState.loading) Text(stringResource(R.string.thinking), style = MaterialTheme.typography.bodySmall)
+        if (vm.chatAiUnavailable) Text(stringResource(R.string.err_ai_unavailable_note), style = MaterialTheme.typography.bodySmall)
+        ErrorPanel(vm.chatState.error, onRetry = { vm.retryChat() })
         if (vm.chatEligibility?.summary?.schemeCount?.let { it > 0 } == true) {
             Button(onClick = onShowResults, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.found, vm.chatEligibility!!.summary.schemeCount))
@@ -67,7 +72,7 @@ fun ChatScreen(vm: AppViewModel, onShowResults: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
             OutlinedTextField(text, { text = it.take(1000) }, placeholder = { Text(stringResource(R.string.chat_hint)) },
                 modifier = Modifier.weight(1f))
-            Button(onClick = { vm.sendChat(text); text = "" }, enabled = text.isNotBlank() && !vm.loading,
+            Button(onClick = { vm.sendChat(text); text = "" }, enabled = text.isNotBlank() && !vm.chatState.loading,
                 modifier = Modifier.padding(start = 8.dp)) { Text(stringResource(R.string.send)) }
         }
         TextButton(onClick = { vm.resetChat(welcome) }) { Text(stringResource(R.string.start_over)) }
@@ -76,15 +81,25 @@ fun ChatScreen(vm: AppViewModel, onShowResults: () -> Unit) {
 
 @Composable
 fun BrowseScreen(vm: AppViewModel, onOpen: (SchemeMatch) -> Unit) {
-    LaunchedEffect(Unit) { if (vm.browseResults.isEmpty()) vm.searchSchemes(vm.browseQuery) }
+    LaunchedEffect(Unit) { if (!vm.browseLoaded) vm.searchSchemes(vm.browseQuery) }
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         OutlinedTextField(vm.browseQuery, { vm.searchSchemes(it) }, label = { Text(stringResource(R.string.search)) },
             singleLine = true, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
-        ErrorText(vm.error)
-        LazyColumn {
-            itemsIndexed(vm.browseResults, key = { _, s -> s.id }) { _, scheme ->
-                val match = SchemeMatch(scheme, emptyList(), emptyList())
-                com.yojanasathi.app.ui.SchemeCard(match) { onOpen(match) }
+        val state = vm.browseState
+        when {
+            state.error != null && vm.browseResults.isEmpty() ->
+                ErrorPanel(state.error, onRetry = { vm.searchSchemes(vm.browseQuery) })
+            state.loading && vm.browseResults.isEmpty() -> SkeletonList()
+            vm.browseLoaded && vm.browseResults.isEmpty() && state.error == null ->
+                EmptyState(stringResource(R.string.no_schemes_found))
+            else -> {
+                if (state.error != null) ErrorPanel(state.error, onRetry = { vm.searchSchemes(vm.browseQuery) })
+                LazyColumn {
+                    itemsIndexed(vm.browseResults, key = { _, s -> s.id }) { _, scheme ->
+                        val match = SchemeMatch(scheme, emptyList(), emptyList())
+                        com.yojanasathi.app.ui.SchemeCard(match) { onOpen(match) }
+                    }
+                }
             }
         }
     }
@@ -96,10 +111,11 @@ fun TrackScreen(vm: AppViewModel) {
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         OutlinedTextField(code, { code = it.uppercase().take(20) }, label = { Text(stringResource(R.string.tracking_hint)) },
             singleLine = true, modifier = Modifier.fillMaxWidth())
-        Button(onClick = { vm.track(code) }, enabled = code.isNotBlank() && !vm.loading, modifier = Modifier.fillMaxWidth()) {
+        Button(onClick = { vm.track(code) }, enabled = code.isNotBlank() && !vm.trackState.loading, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.check_status))
         }
-        ErrorText(vm.error)
+        if (vm.trackState.loading) SkeletonList(count = 1)
+        ErrorPanel(vm.trackState.error, onRetry = { vm.retryTrack() })
         vm.tracking?.let {
             Text(it.schemeName.orEmpty())
             Text("${stringResource(R.string.status)}: ${it.status}")

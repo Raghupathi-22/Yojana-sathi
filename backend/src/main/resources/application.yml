@@ -5,9 +5,9 @@ spring:
   application:
     name: yojana-sathi-backend
   datasource:
-    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://localhost:3306/caterhub?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Kolkata}
-    username: ${SPRING_DATASOURCE_USERNAME:root}
-    password: ${SPRING_DATASOURCE_PASSWORD:root}
+    url: ${DB_URL:${SPRING_DATASOURCE_URL:jdbc:mysql://localhost:3306/yojanasathi?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Kolkata}}
+    username: ${DB_USERNAME:${SPRING_DATASOURCE_USERNAME:root}}
+    password: ${DB_PASSWORD:${SPRING_DATASOURCE_PASSWORD:root}}
     driver-class-name: com.mysql.cj.jdbc.Driver
   jpa:
     open-in-view: false
@@ -27,7 +27,7 @@ management:
 
 app:
   flyway:
-    repair-on-startup: ${FLYWAY_REPAIR_ON_STARTUP:true}
+    repair-on-startup: ${FLYWAY_REPAIR_ON_STARTUP:false}
   admin:
     username: ${ADMIN_USERNAME:admin}
     # Set ADMIN_PASSWORD in the environment. If empty, a random password is generated and logged at startup.

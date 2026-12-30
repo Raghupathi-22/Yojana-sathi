@@ -35,7 +35,7 @@ import com.yojanasathi.app.R
 import com.yojanasathi.app.data.SchemeMatch
 import com.yojanasathi.app.ui.AppViewModel
 import com.yojanasathi.app.ui.Dropdown
-import com.yojanasathi.app.ui.ErrorText
+import com.yojanasathi.app.ui.ErrorPanel
 import com.yojanasathi.app.ui.theme.Green
 import com.yojanasathi.app.ui.theme.Orange
 
@@ -70,7 +70,7 @@ fun SchemeDetailScreen(vm: AppViewModel, match: SchemeMatch) {
             }
         }
         Button(
-            onClick = { vm.applied = null; vm.error = null; showApply = true },
+            onClick = { vm.resetApply(); showApply = true },
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary,
                 contentColor = MaterialTheme.colorScheme.onSecondary),
@@ -115,7 +115,7 @@ private fun ApplyDialog(vm: AppViewModel, match: SchemeMatch, onClose: () -> Uni
                         Text(stringResource(R.string.consent), style = MaterialTheme.typography.bodySmall)
                     }
                     Text(stringResource(R.string.never_otp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-                    ErrorText(vm.error)
+                    ErrorPanel(vm.applyState.error, onRetry = null)
                 }
             }
         },
@@ -123,7 +123,7 @@ private fun ApplyDialog(vm: AppViewModel, match: SchemeMatch, onClose: () -> Uni
             if (done != null) {
                 TextButton(onClick = onClose) { Text(stringResource(R.string.ok)) }
             } else {
-                TextButton(onClick = { vm.apply(match.scheme.id, name, phone, state, district) }, enabled = valid && !vm.loading) {
+                TextButton(onClick = { vm.apply(match.scheme.id, name, phone, state, district) }, enabled = valid && !vm.applyState.loading) {
                     Text(stringResource(R.string.submit))
                 }
             }

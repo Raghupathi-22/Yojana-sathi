@@ -69,4 +69,23 @@
     <string name="occ_HOMEMAKER">గృహిణి</string>
     <string name="occ_UNEMPLOYED">నిరుద్యోగి</string>
     <string name="occ_RETIRED">రిటైర్డ్</string>
+    <string name="retry">మళ్లీ ప్రయత్నించండి</string>
+    <string name="try_again">మళ్లీ ప్రయత్నించండి</string>
+    <string name="thinking">ఆలోచిస్తోంది…</string>
+    <string name="no_schemes_found">పథకాలు కనుగొనబడలేదు. వేరే శోధన ప్రయత్నించండి.</string>
+    <string name="showing_saved_data">సేవ్ చేసిన డేటా చూపబడుతోంది. ఇప్పుడు రిఫ్రెష్ చేయడం సాధ్యం కాలేదు.</string>
+    <string name="err_no_network">ఇంటర్నెట్ కనెక్షన్ లేదు. Wi-Fi లేదా మొబైల్ డేటా తనిఖీ చేసి మళ్లీ ప్రయత్నించండి.</string>
+    <string name="err_dns">సర్వర్ కనుగొనబడలేదు. కనెక్షన్ తనిఖీ చేయండి లేదా కాసేపటి తర్వాత ప్రయత్నించండి.</string>
+    <string name="err_timeout">సర్వర్ స్పందించడానికి చాలా సమయం పట్టింది. దయచేసి మళ్లీ ప్రయత్నించండి.</string>
+    <string name="err_tls">సర్వర్‌తో సురక్షిత కనెక్షన్ ఏర్పడలేదు.</string>
+    <string name="err_backend_unavailable">సేవ ప్రస్తుతం అందుబాటులో లేదు. కాసేపటి తర్వాత ప్రయత్నించండి.</string>
+    <string name="err_unauthorized">దీన్ని చేయడానికి మీకు అనుమతి లేదు.</string>
+    <string name="err_not_found">ఈ అభ్యర్థనకు ఏమీ కనుగొనబడలేదు.</string>
+    <string name="err_rate_limited">చాలా అభ్యర్థనలు. దయచేసి ఒక నిమిషం ఆగి ప్రయత్నించండి.</string>
+    <string name="err_server">మా సర్వర్‌లో ఏదో లోపం జరిగింది. దయచేసి తర్వాత ప్రయత్నించండి.</string>
+    <string name="err_bad_request">మీరు నమోదు చేసిన వివరాలు తనిఖీ చేసి మళ్లీ ప్రయత్నించండి.</string>
+    <string name="err_parse">సర్వర్ నుండి ఊహించని స్పందన వచ్చింది.</string>
+    <string name="err_ai_unavailable">అసిస్టెంట్ ప్రస్తుతం అందుబాటులో లేదు. మళ్లీ ప్రయత్నించండి.</string>
+    <string name="err_ai_unavailable_note">AI అసిస్టెంట్ అందుబాటులో లేదు, కాబట్టి సరళమైన విధానం ఉపయోగిస్తున్నాం.</string>
+    <string name="err_unknown">ఏదో లోపం జరిగింది. మళ్లీ ప్రయత్నించండి.</string>
 </resources>

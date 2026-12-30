@@ -70,4 +70,23 @@
     <string name="occ_HOMEMAKER">Homemaker</string>
     <string name="occ_UNEMPLOYED">Unemployed</string>
     <string name="occ_RETIRED">Retired</string>
+    <string name="retry">Retry</string>
+    <string name="try_again">Try again</string>
+    <string name="thinking">Thinking…</string>
+    <string name="no_schemes_found">No schemes found. Try a different search.</string>
+    <string name="showing_saved_data">Showing saved data. Could not refresh right now.</string>
+    <string name="err_no_network">No internet connection. Check your Wi-Fi or mobile data and try again.</string>
+    <string name="err_dns">Could not find the server. Check your connection or try again shortly.</string>
+    <string name="err_timeout">The server took too long to respond. Please try again.</string>
+    <string name="err_tls">Could not make a secure connection to the server.</string>
+    <string name="err_backend_unavailable">The service is temporarily unavailable. Please try again in a moment.</string>
+    <string name="err_unauthorized">You do not have permission to do this.</string>
+    <string name="err_not_found">Nothing was found for this request.</string>
+    <string name="err_rate_limited">Too many requests. Please wait a minute and try again.</string>
+    <string name="err_server">Something went wrong on our server. Please try again later.</string>
+    <string name="err_bad_request">Please check the details you entered and try again.</string>
+    <string name="err_parse">We received an unexpected response from the server.</string>
+    <string name="err_ai_unavailable">The assistant is temporarily unavailable. Please try again.</string>
+    <string name="err_ai_unavailable_note">The AI assistant is unavailable, so a simpler mode is being used.</string>
+    <string name="err_unknown">Something went wrong. Please try again.</string>
 </resources>
