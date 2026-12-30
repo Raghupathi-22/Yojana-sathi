@@ -1,0 +1,5 @@
+package com.yojanasathi.common;
+
+public enum Occupation {
+    FARMER, STUDENT, WORKER, STREET_VENDOR, ARTISAN, SELF_EMPLOYED, SALARIED, HOMEMAKER, UNEMPLOYED, RETIRED
+}

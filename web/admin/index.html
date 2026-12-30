@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>YojanaSathi Admin</title>
+  <link rel="stylesheet" href="../css/styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="container" style="max-width:none">
+    <a class="brand" href="index.html">Yojana<span>Sathi</span> <small style="font-weight:400;font-size:.9rem">Admin</small></a>
+    <div>
+      <span id="who" class="muted" style="color:#ccfbf1"></span>
+      <button id="logout" class="hidden">Log out</button>
+    </div>
+  </div>
+</header>
+
+<!-- Login -->
+<section id="login-view" class="login-card">
+  <h2 style="margin-top:0">Admin login</h2>
+  <form id="login-form">
+    <label for="username">Username</label>
+    <input id="username" autocomplete="username" required>
+    <label for="password" style="margin-top:12px">Password</label>
+    <input id="password" type="password" autocomplete="current-password" required>
+    <div id="login-error"></div>
+    <div class="actions"><button class="btn" type="submit">Log in</button></div>
+  </form>
+  <p class="muted" style="font-size:.85rem">Credentials come from ADMIN_USERNAME / ADMIN_PASSWORD on the backend.</p>
+</section>
+
+<!-- App -->
+<div id="app-view" class="admin-layout hidden">
+  <nav class="sidebar">
+    <button data-view="dashboard" class="active">📊 Dashboard</button>
+    <button data-view="schemes">📚 Schemes</button>
+    <button data-view="applications">📝 Applications</button>
+    <button data-view="ai">🤖 AI import</button>
+  </nav>
+  <main class="admin-main">
+
+    <section id="view-dashboard">
+      <h1>Dashboard</h1>
+      <div class="summary" id="stat-cards"></div>
+      <div class="grid">
+        <div class="panel" style="border-radius:12px"><h3>Applications by status</h3><div id="by-status"></div></div>
+        <div class="panel" style="border-radius:12px"><h3>Top schemes (applications)</h3><div id="by-scheme"></div></div>
+        <div class="panel" style="border-radius:12px"><h3>Eligibility checks by state</h3><div id="by-state"></div></div>
+        <div class="panel" style="border-radius:12px"><h3>Checks by channel</h3><div id="by-channel"></div></div>
+      </div>
+    </section>
+
+    <section id="view-schemes" class="hidden">
+      <h1>Schemes</h1>
+      <div class="toolbar">
+        <input id="scheme-q" placeholder="Search name or code">
+        <select id="scheme-category"></select>
+        <button class="btn" id="new-scheme">+ New scheme</button>
+      </div>
+      <div style="overflow-x:auto"><table>
+        <thead><tr><th>Name</th><th>Level</th><th>Category</th><th>Benefit</th><th>Rules</th><th>Status</th><th></th></tr></thead>
+        <tbody id="scheme-rows"></tbody>
+      </table></div>
+    </section>
+
+    <section id="view-applications" class="hidden">
+      <h1>Applications ("Apply for me")</h1>
+      <div class="toolbar">
+        <select id="app-status">
+          <option value="">All statuses</option>
+          <option>NEW</option><option>CONTACTED</option><option>SUBMITTED</option>
+          <option>APPROVED</option><option>REJECTED</option><option>CLOSED</option>
+        </select>
+        <span id="app-count" class="muted"></span>
+      </div>
+      <div style="overflow-x:auto"><table>
+        <thead><tr><th>Tracking</th><th>Citizen</th><th>Scheme</th><th>Location</th><th>Created</th><th>Status</th><th>Notes</th><th></th></tr></thead>
+        <tbody id="app-rows"></tbody>
+      </table></div>
+      <div class="actions"><button class="btn secondary small" id="app-prev">← Prev</button><span id="app-page" class="muted"></span><button class="btn secondary small" id="app-next">Next →</button></div>
+    </section>
+
+    <section id="view-ai" class="hidden">
+      <h1>AI import</h1>
+      <p class="muted">Paste a scheme guideline, notification or press release. The AI service drafts a scheme for you to review. Nothing is published until you save it.</p>
+      <textarea id="ai-text" rows="12" placeholder="Paste scheme text here..."></textarea>
+      <div id="ai-error"></div>
+      <div class="actions"><button class="btn" id="ai-draft">Create draft</button></div>
+      <div id="ai-notes"></div>
+    </section>
+  </main>
+</div>
+
+<!-- Scheme editor -->
+<div class="modal-backdrop hidden" id="scheme-modal">
+  <div class="modal wide" role="dialog" aria-modal="true">
+    <h2 id="scheme-modal-title">Scheme</h2>
+    <form id="scheme-form">
+      <div class="grid">
+        <div><label>Code</label><input name="code" required pattern="[A-Z0-9_]+" title="UPPER_CASE letters, digits and _"></div>
+        <div style="grid-column: span 2"><label>Name</label><input name="name" required maxlength="200"></div>
+        <div><label>Category</label><select name="category" required></select></div>
+        <div><label>Level</label><select name="level" required></select></div>
+        <div><label>State (for state schemes)</label><select name="stateCode"></select></div>
+        <div><label>Benefit type</label><select name="benefitType" required></select></div>
+        <div><label>Benefit amount (Rs)</label><input name="benefitAmount" type="number" min="0"></div>
+        <div style="grid-column: span 2"><label>Benefit text (shown to citizens)</label><input name="benefitText" required maxlength="500"></div>
+      </div>
+      <label style="margin-top:12px">Short description</label><input name="shortDescription" required maxlength="500">
+      <label style="margin-top:12px">Details</label><textarea name="details" rows="3" maxlength="5000"></textarea>
+      <label style="margin-top:12px">Documents (one per line)</label><textarea name="documents" rows="4"></textarea>
+      <label style="margin-top:12px">How to apply</label><textarea name="howToApply" rows="3" maxlength="5000"></textarea>
+      <label style="margin-top:12px">Official URL</label><input name="officialUrl" type="url" maxlength="500">
+
+      <h3>Eligibility rules <small class="muted">(leave empty for "no restriction")</small></h3>
+      <div class="grid">
+        <div><label>Min age</label><input name="minAge" type="number" min="0" max="120"></div>
+        <div><label>Max age</label><input name="maxAge" type="number" min="0" max="120"></div>
+        <div><label>Max family income / year (Rs)</label><input name="maxAnnualIncome" type="number" min="0"></div>
+        <div><label>Gender</label><select name="gender"></select></div>
+        <div><label>Area</label><select name="areaType"></select></div>
+        <div><label>Last verified on</label><input name="lastVerifiedOn" type="date"></div>
+      </div>
+      <label style="margin-top:12px">Occupations</label><div class="chips" id="occupation-chips"></div>
+      <label style="margin-top:12px">Social categories</label><div class="chips" id="category-chips"></div>
+      <label class="checkbox" style="margin-top:12px"><input type="checkbox" name="requiresDisability"> Only for persons with disability</label>
+      <label class="checkbox"><input type="checkbox" name="active" checked> Active (visible to citizens)</label>
+      <div id="scheme-error"></div>
+      <div class="actions">
+        <button class="btn" type="submit">Save</button>
+        <button class="btn secondary" type="button" id="scheme-cancel">Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="../js/config.js"></script>
+<script src="../js/api.js"></script>
+<script src="../js/admin.js"></script>
+</body>
+</html>

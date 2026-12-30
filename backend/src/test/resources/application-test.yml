@@ -1,0 +1,14 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:yojanasathi-test;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+
+app:
+  admin:
+    username: admin
+    password: test-admin-pass
+  ai:
+    # Nothing listens here, so tests exercise the "AI unavailable" fallback.
+    base-url: http://127.0.0.1:9
+    timeout-ms: 2000

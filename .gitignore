@@ -1,0 +1,29 @@
+# Secrets
+.env
+
+# Java / Maven
+backend/target/
+backend/data/
+
+# Python
+ai-service/.venv/
+__pycache__/
+.pytest_cache/
+
+# Android / Gradle
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+*.apk
+*.aab
+*.jks
+*.keystore
+
+# IDE / OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db

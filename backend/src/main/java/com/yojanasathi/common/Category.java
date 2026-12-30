@@ -1,0 +1,5 @@
+package com.yojanasathi.common;
+
+public enum Category {
+    AGRICULTURE, EDUCATION, HEALTH, PENSION, INSURANCE, HOUSING, LOAN, WOMEN_CHILD, EMPLOYMENT, SOCIAL_WELFARE
+}
