@@ -1,33 +1,19 @@
-# Implementation Status
-
-Only items that are implemented **and** verified are ticked.
-
-## Phase 1 — Production connectivity
-
-Root cause: `app/build.gradle.kts` set `API_BASE_URL = http://10.0.2.2:8080/` for every build type, so release APKs
-called the emulator loopback address. Every request failed with `IOException`, and the single shared `error`
-state in `AppViewModel` showed the same "Cannot reach the server" message on all screens.
-
-- [x] Separate debug / release API URLs; release uses `https://yojana-sathi-production.up.railway.app/`
-- [x] Release build fails if the URL is not https or is localhost / `.internal` / private IP
-- [x] Trailing slash normalized; INTERNET + ACCESS_NETWORK_STATE permissions; TLS verification untouched
-- [x] Per-screen state (eligibility, chat, browse, track, apply, meta); error taxonomy; retry, skeletons, empty states
-- [x] Metadata cached locally; POST requests never auto-retried
-- [x] Strings in en / hi / te; `ErrorClassifierTest`; `assembleDebug` and `testDebugUnitTest` pass
-- [x] Web `config.js` picks local / same-origin / production; `.gitattributes` enforces LF for shell, Dockerfile, yml
-- [x] Backend: `DB_*` and `SPRING_DATASOURCE_*` both accepted; catch-all JSON error handler (logs stack trace), DB errors -> 503
-- [ ] **Production `/api/schemes*` and `/api/applications/track/*` return HTTP 503** (measured 2026-12-30: ~0.4–1.2s each;
-      `/actuator/health` 200 UP, `/api/meta` 200 — meta needs no DB). The 503 is the new `DataAccessException` handler, so the
-      failure is a SQL/DB error on every table query, not a network timeout. Exact cause needs the Railway stack trace
-      (log line `Database error`). Backend Maven build could not be run locally (no JDK 21).
-- [x] Debug builds now default to the production HTTPS URL (previously `10.0.2.2`, unreachable from a physical phone and the
-      likely cause of connect-timeout errors on a phone). Verified in the built APK: production URL present, `10.0.2.2:8080` absent.
-- [x] Debug-only sanitized HTTP logger (tag `YojanaHttp`); configurable timeouts; GET timeouts no longer retried; schemes cached
-- [ ] Not verified on a physical device
-- [ ] Android error rendering not verified on a device; release build not run (no signing config verified)
-- [ ] Write-endpoint tests (`POST /api/*`) deliberately not run against production
-- [ ] `FLYWAY_REPAIR_ON_STARTUP` still defaults to `true`; set it to `false` once the DB is healthy
-
-## Phases 2–12
-
-Not started.
+# YojanaSathi 1.1.0 — revision and verification status
+ 
+## Implemented in source
+- Native Android home refresh, 4-tab bottom navigation, state selection, latest schemes, state and central recruitment screens with official source links.
+- Production API remains the original public Railway HTTPS URL. Existing per-screen loading/error states retained; application data is not replaced with fabricated offline records.
+- Flyway no longer silently ignores migration failures. Additive V3 (job and update tables) and V4 (reviewed starter scheme records), original V1/V2 untouched. Explicit, guarded legacy adoption only.
+- Public scheme catalogue and eligibility results require verified records. Admin can review/update and publish a scheme. Eligibility notes flag uncertain conditions instead of promising a government benefit.
+- Chat profile collection includes deterministic parsing and stored-profile merging, including the reported numeric age/short input, software occupation, state and income; Python extraction is optional and paid LLM access is optional.
+- Android and citizen web jobs list/details, official apply links, state scope, central scope, search and locally saved Android jobs; admin job draft/review/publish interface, source monitor and run history.
+- Twice-daily discovery from the implemented official RSS/HTML sources. Human review is required to publish candidates. No full automated extraction across all India portals, no guaranteed daily new records.
+ 
+## Verification in this environment
+- Python rule-based API tests: 17 executed and passed.
+- Java AST syntax parse; no complete Maven build or runtime integration test here. New Java regression tests supplied, to run with JDK 21 and Maven.
+- JavaScript syntax and Android XML parse checked. Full Android Gradle build and physical-device UI test not available here.
+- No production database writes, no verified production redeployment and no proof the exact deployed 503 is now resolved.
+ 
+## Remaining operational work
+Follow docs/RECOVERY.md to back up, redeploy, verify the live schema and test all screens. Provide the exact first backend error if migration fails. Review remaining original sample schemes, monitor source failures and extend adapters to other states/departments as authoritative sources permit. Job listings may be empty at first; official links remain available. No automatic government application submission, push notifications, partner marketplace/billing or WhatsApp automation are implemented in this revision.

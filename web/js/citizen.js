@@ -107,6 +107,7 @@ function fillSelects() {
   options($('area'), meta.areaTypes.filter(a => a !== 'ANY'), a => t('A_' + a), t('select'));
   options($('browse-category'), meta.categories, pretty, t('allCategories'));
   options($('browse-state'), meta.states.map(s => s.code), c => meta.states.find(s => s.code === c).name, t('allStates'));
+  if ($('jobs-state')) options($('jobs-state'), meta.states.map(s => s.code), c => meta.states.find(s => s.code === c).name);
 }
 
 function showError(containerId, err) {
@@ -281,6 +282,7 @@ function switchTab(name) {
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
   document.querySelectorAll('main > section.panel').forEach(p => p.classList.toggle('hidden', p.id !== 'tab-' + name));
   if (name === 'browse') loadBrowse();
+  if (name === 'jobs' && typeof loadJobs === 'function') loadJobs(true);
 }
 
 document.addEventListener('DOMContentLoaded', async () => {

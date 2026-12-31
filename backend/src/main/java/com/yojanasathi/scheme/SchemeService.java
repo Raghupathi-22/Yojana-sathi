@@ -18,9 +18,19 @@ public class SchemeService {
 
     @Transactional(readOnly = true)
     public List<SchemeDto> search(Category category, String state, String q, boolean includeInactive) {
-        String query = q == null || q.isBlank() ? null : q.trim();
-        String stateCode = state == null || state.isBlank() ? null : state.trim().toUpperCase();
-        return repository.search(category, stateCode, query, includeInactive).stream().map(SchemeDto::from).toList();
+        String query = q == null ? "" : q.trim().toLowerCase(java.util.Locale.ROOT);
+        String stateCode = state == null ? "" : state.trim().toUpperCase(java.util.Locale.ROOT);
+        // Dynamic in-memory filtering of the small curated catalogue avoids nullable enum JPQL bindings
+        // across different MySQL/Hibernate versions. Keep administrative visibility separate.
+        List<Scheme> source = includeInactive ? repository.findAll() :
+                repository.findByActiveTrueAndLastVerifiedOnIsNotNullOrderByNameAsc();
+        return source.stream()
+                .filter(s -> category == null || s.getCategory() == category)
+                .filter(s -> stateCode.isEmpty() || s.getStateCode() == null || stateCode.equals(s.getStateCode()))
+                .filter(s -> query.isEmpty() || (s.getName() + " " + s.getShortDescription() + " " + s.getCode())
+                        .toLowerCase(java.util.Locale.ROOT).contains(query))
+                .sorted(java.util.Comparator.comparing(Scheme::getName))
+                .map(SchemeDto::from).toList();
     }
 
     @Transactional(readOnly = true)
@@ -31,7 +41,7 @@ public class SchemeService {
     @Transactional(readOnly = true)
     public SchemeDto getActive(Long id) {
         Scheme s = getEntity(id);
-        if (!s.isActive()) {
+        if (!s.isActive() || s.getLastVerifiedOn() == null) {
             throw new NotFoundException("Scheme " + id + " not found");
         }
         return SchemeDto.from(s);
@@ -66,6 +76,8 @@ public class SchemeService {
     @Transactional
     public SchemeDto setActive(Long id, boolean active) {
         Scheme s = getEntity(id);
+        if (active && (s.getLastVerifiedOn() == null || s.getOfficialUrl() == null))
+            throw new IllegalArgumentException("Verify the official source and record a verification date before publication");
         s.setActive(active);
         return SchemeDto.from(repository.save(s));
     }

@@ -55,8 +55,9 @@ class EligibilityServiceTest {
         var match = service.evaluate(s, new CitizenProfile(30, null, "TS", null, null, null, null, null));
 
         assertThat(match).isPresent();
-        assertThat(match.get().toVerify()).containsExactly(
-                "Family income must be at most Rs 2,50,000 per year", "Only for: farmer");
+        assertThat(match.get().toVerify()).contains(
+                "Family income must be at most Rs 2,50,000 per year", "Only for: farmer",
+                "Confirm land ownership and official exclusion criteria, including tax status");
     }
 
     @Test

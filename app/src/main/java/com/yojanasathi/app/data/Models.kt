@@ -26,6 +26,8 @@ data class Scheme(
     val documents: List<String>?,
     val howToApply: String?,
     val officialUrl: String?,
+    val lastVerifiedOn: String? = null,
+    val updatedAt: String? = null,
 )
 
 data class CitizenProfile(
@@ -39,7 +41,7 @@ data class CitizenProfile(
     val hasDisability: Boolean?,
 )
 
-data class SchemeMatch(val scheme: Scheme, val reasons: List<String>?, val toVerify: List<String>?)
+data class SchemeMatch(val scheme: Scheme, val reasons: List<String>?, val toVerify: List<String>?, val status: String? = null)
 
 data class Summary(
     val schemeCount: Int,
@@ -82,3 +84,12 @@ data class TrackingResponse(
 )
 
 data class ApiError(val error: String?, val fields: Map<String, String>?)
+
+data class JobPosting(
+    val id: Long, val title: String?, val organization: String?, val stateCode: String?,
+    val notificationNumber: String?, val vacancies: Int?, val qualification: String?,
+    val ageRequirements: String?, val payScale: String?, val applicationFee: String?,
+    val startDate: String?, val deadline: String?, val selectionProcess: String?,
+    val details: String?, val officialUrl: String?, val applyUrl: String?, val verifiedOn: String?, val status: String?
+)
+data class OfficialSource(val name: String?, val stateCode: String?, val kind: String?, val url: String?, val feedType: String?)

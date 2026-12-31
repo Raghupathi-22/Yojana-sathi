@@ -38,6 +38,8 @@
     <button data-view="dashboard" class="active">📊 Dashboard</button>
     <button data-view="schemes">📚 Schemes</button>
     <button data-view="applications">📝 Applications</button>
+    <button data-view="jobs">Government Jobs</button>
+    <button data-view="updates">Official Updates</button>
     <button data-view="ai">🤖 AI import</button>
   </nav>
   <main class="admin-main">
@@ -83,6 +85,41 @@
       <div class="actions"><button class="btn secondary small" id="app-prev">← Prev</button><span id="app-page" class="muted"></span><button class="btn secondary small" id="app-next">Next →</button></div>
     </section>
 
+    <section id="view-jobs" class="hidden">
+      <h1>Government jobs</h1>
+      <p class="muted">Publish only after checking the official notification. Missing fields remain unknown.</p>
+      <form id="job-form" class="panel">
+        <input type="hidden" name="id">
+        <div class="grid">
+          <div><label>Title</label><input name="title" maxlength="300" required></div>
+          <div><label>Organization</label><input name="organization" maxlength="200" required></div>
+          <div><label>State (blank for central)</label><select name="stateCode" id="admin-job-state"><option value="">Central</option></select></div>
+          <div><label>Notification number</label><input name="notificationNumber"></div>
+          <div><label>Vacancies</label><input name="vacancies" type="number" min="0"></div>
+          <div><label>Qualification</label><input name="qualification"></div>
+          <div><label>Age / relaxation / cutoff</label><input name="ageRequirements"></div>
+          <div><label>Pay scale</label><input name="payScale"></div>
+          <div><label>Fee / exemptions</label><input name="applicationFee"></div>
+          <div><label>Opens</label><input name="startDate" type="date"></div>
+          <div><label>Deadline</label><input name="deadline" type="date"></div>
+          <div><label>Official notification HTTPS URL</label><input name="officialUrl" type="url" required></div>
+          <div><label>Official application URL</label><input name="applyUrl" type="url"></div>
+          <div><label>Selection process</label><textarea name="selectionProcess"></textarea></div>
+          <div><label>Details, documents, instructions</label><textarea name="details"></textarea></div>
+        </div>
+        <label class="checkbox"><input name="active" type="checkbox">I reviewed the official notice; publish verified details</label>
+        <div class="actions"><button class="btn" type="submit">Save job</button><button class="btn secondary" type="reset">Clear</button></div>
+        <div id="job-admin-message"></div>
+      </form>
+      <div id="admin-job-list"></div>
+    </section>
+    <section id="view-updates" class="hidden">
+      <h1>Official source updates</h1>
+      <p class="muted">Daily checks at 06:00 and 18:00 IST. Candidates are not published automatically. Verify the notification, then create or update its scheme or job.</p>
+      <div class="actions"><button class="btn" id="sync-now">Run sync now</button><button class="btn secondary" id="sync-refresh">Refresh status</button></div>
+      <div id="sync-message"></div><h3>Recent runs</h3><div id="sync-history"></div>
+      <h3>Review queue</h3><div id="update-list"></div>
+    </section>
     <section id="view-ai" class="hidden">
       <h1>AI import</h1>
       <p class="muted">Paste a scheme guideline, notification or press release. The AI service drafts a scheme for you to review. Nothing is published until you save it.</p>
@@ -140,5 +177,6 @@
 <script src="../js/config.js"></script>
 <script src="../js/api.js"></script>
 <script src="../js/admin.js"></script>
+<script src="../js/admin-jobs.js"></script>
 </body>
 </html>

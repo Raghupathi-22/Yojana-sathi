@@ -80,7 +80,7 @@ fun ChatScreen(vm: AppViewModel, onShowResults: () -> Unit) {
 }
 
 @Composable
-fun BrowseScreen(vm: AppViewModel, onOpen: (SchemeMatch) -> Unit) {
+fun BrowseScreen(vm: AppViewModel, latest: Boolean = false, onOpen: (SchemeMatch) -> Unit) {
     LaunchedEffect(Unit) { if (!vm.browseLoaded) vm.searchSchemes(vm.browseQuery) }
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         OutlinedTextField(vm.browseQuery, { vm.searchSchemes(it) }, label = { Text(stringResource(R.string.search)) },
@@ -96,7 +96,7 @@ fun BrowseScreen(vm: AppViewModel, onOpen: (SchemeMatch) -> Unit) {
             else -> {
                 if (state.error != null) ErrorPanel(state.error, onRetry = { vm.searchSchemes(vm.browseQuery) })
                 LazyColumn {
-                    itemsIndexed(vm.browseResults, key = { _, s -> s.id }) { _, scheme ->
+                    itemsIndexed(if (latest) vm.browseResults.sortedByDescending { it.lastVerifiedOn.orEmpty() + it.updatedAt.orEmpty() } else vm.browseResults, key = { _, s -> s.id }) { _, scheme ->
                         val match = SchemeMatch(scheme, emptyList(), emptyList())
                         com.yojanasathi.app.ui.SchemeCard(match) { onOpen(match) }
                     }

@@ -13,7 +13,10 @@ const Api = (() => {
       throw { status: 0, message: 'Cannot reach the server. Please check your internet connection or try again later.' };
     }
     const text = await response.text();
-    const data = text ? JSON.parse(text) : null;
+    let data = null;
+    try { data = text ? JSON.parse(text) : null; } catch (_) {
+      throw {status: response.status, message: response.ok ? "Unexpected server response" : "Service returned HTTP "+response.status};
+    }
     if (!response.ok) {
       const fields = data && data.fields ? Object.entries(data.fields).map(([k, v]) => `${k}: ${v}`).join('; ') : '';
       throw { status: response.status, message: (data && data.error ? data.error : 'Request failed') + (fields ? ` (${fields})` : ''), data };

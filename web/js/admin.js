@@ -65,6 +65,8 @@ function showView(name) {
   if (name === 'dashboard') loadDashboard();
   if (name === 'schemes') loadSchemes();
   if (name === 'applications') loadApplications();
+  if (name === 'jobs' && typeof loadAdminJobs === 'function') loadAdminJobs();
+  if (name === 'updates' && typeof loadOfficialUpdates === 'function') loadOfficialUpdates();
 }
 
 // ---------- Dashboard ----------
@@ -168,7 +170,7 @@ function openSchemeForm(scheme, title) {
   form.areaType.value = s.areaType || 'ANY';
   form.documents.value = (s.documents || []).join('\n');
   form.requiresDisability.checked = !!s.requiresDisability;
-  form.active.checked = s.active !== false;
+  form.active.checked = s.active === true && !!s.lastVerifiedOn;
   document.querySelectorAll('#occupation-chips input').forEach(i => { i.checked = (s.occupations || []).includes(i.value); });
   document.querySelectorAll('#category-chips input').forEach(i => { i.checked = (s.socialCategories || []).includes(i.value); });
   $('scheme-modal').classList.remove('hidden');

@@ -19,6 +19,8 @@ import com.yojanasathi.app.data.EligibilityResponse
 import com.yojanasathi.app.data.ErrorClassifier
 import com.yojanasathi.app.data.Meta
 import com.yojanasathi.app.data.Scheme
+import com.yojanasathi.app.data.StateDto
+import com.yojanasathi.app.data.JobPosting
 import com.yojanasathi.app.data.SchemeMatch
 import com.yojanasathi.app.data.TrackingResponse
 import com.yojanasathi.app.data.UiError
@@ -48,6 +50,7 @@ data class ProfileForm(
     fun toProfile(): CitizenProfile? {
         val ageValue = age.toIntOrNull() ?: return null
         val incomeValue = income.toLongOrNull() ?: return null
+        if (ageValue !in 0..120 || incomeValue < 0) return null
         if (listOf(gender, stateCode, occupation, socialCategory, areaType).any { it.isBlank() }) return null
         return CitizenProfile(ageValue, gender, stateCode, incomeValue, occupation, socialCategory, areaType, hasDisability)
     }
@@ -68,7 +71,51 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var metaStale by mutableStateOf(false); private set
     var metaState by mutableStateOf(OpState()); private set
 
-    var form by mutableStateOf(ProfileForm())
+    var homeState by mutableStateOf(prefs.getString("home_state", "TS") ?: "TS"); private set
+    fun availableStates(): List<StateDto> = meta?.states?.takeIf { it.isNotEmpty() } ?: listOf(
+        StateDto("AN", "Andaman and Nicobar Islands"),
+        StateDto("AP", "Andhra Pradesh"),
+        StateDto("AR", "Arunachal Pradesh"),
+        StateDto("AS", "Assam"),
+        StateDto("BR", "Bihar"),
+        StateDto("CH", "Chandigarh"),
+        StateDto("CG", "Chhattisgarh"),
+        StateDto("DN", "Dadra and Nagar Haveli and Daman and Diu"),
+        StateDto("DL", "Delhi"),
+        StateDto("GA", "Goa"),
+        StateDto("GJ", "Gujarat"),
+        StateDto("HR", "Haryana"),
+        StateDto("HP", "Himachal Pradesh"),
+        StateDto("JK", "Jammu and Kashmir"),
+        StateDto("JH", "Jharkhand"),
+        StateDto("KA", "Karnataka"),
+        StateDto("KL", "Kerala"),
+        StateDto("LA", "Ladakh"),
+        StateDto("LD", "Lakshadweep"),
+        StateDto("MP", "Madhya Pradesh"),
+        StateDto("MH", "Maharashtra"),
+        StateDto("MN", "Manipur"),
+        StateDto("ML", "Meghalaya"),
+        StateDto("MZ", "Mizoram"),
+        StateDto("NL", "Nagaland"),
+        StateDto("OD", "Odisha"),
+        StateDto("PY", "Puducherry"),
+        StateDto("PB", "Punjab"),
+        StateDto("RJ", "Rajasthan"),
+        StateDto("SK", "Sikkim"),
+        StateDto("TN", "Tamil Nadu"),
+        StateDto("TS", "Telangana"),
+        StateDto("TR", "Tripura"),
+        StateDto("UP", "Uttar Pradesh"),
+        StateDto("UK", "Uttarakhand"),
+        StateDto("WB", "West Bengal")
+    )
+    fun stateLabel(): String = availableStates().firstOrNull { it.code == homeState }?.name ?: homeState
+    fun selectHomeState(value: String) { homeState = value; prefs.edit().putString("home_state",value).apply(); form = form.copy(stateCode=value) }
+    var selectedJob by mutableStateOf<JobPosting?>(null)
+    var savedJobIds by mutableStateOf(prefs.getStringSet("saved_job_ids", emptySet()).orEmpty().toSet()); private set
+    fun toggleSavedJob(id: Long) { val key=id.toString(); savedJobIds = if (key in savedJobIds) savedJobIds-key else savedJobIds+key; prefs.edit().putStringSet("saved_job_ids",savedJobIds).apply() }
+    var form by mutableStateOf(ProfileForm(stateCode = homeState))
     var eligibility by mutableStateOf<EligibilityResponse?>(null); private set
     var eligibilityState by mutableStateOf(OpState()); private set
     var selected by mutableStateOf<SchemeMatch?>(null)
@@ -76,6 +123,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val chatMessages = mutableStateListOf<ChatMessage>()
     private var chatProfile: CitizenProfile? = null
     private var lastChatText: String? = null
+    private var chatJob: Job? = null
     var chatEligibility by mutableStateOf<EligibilityResponse?>(null); private set
     var chatState by mutableStateOf(OpState()); private set
     var chatAiUnavailable by mutableStateOf(false); private set
@@ -141,6 +189,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // ---- Chat (POST: the user retries explicitly) ----
 
     fun resetChat(welcome: String) {
+        chatJob?.cancel()
         chatMessages.clear()
         chatProfile = null
         chatEligibility = null
@@ -151,7 +200,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun sendChat(text: String) {
-        if (text.isBlank()) return
+        if (text.isBlank() || chatState.loading) return
         chatMessages.add(ChatMessage(text.trim(), fromUser = true))
         submitChat(text.trim())
     }
@@ -161,14 +210,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun submitChat(text: String) {
+        if (chatState.loading) return
         lastChatText = text
-        viewModelScope.launch {
+        chatJob = viewModelScope.launch {
             chatState = OpState(loading = true)
             try {
                 val response = api.chat(ChatRequest(text, language, chatProfile))
                 chatProfile = response.profile ?: chatProfile
                 chatMessages.add(ChatMessage(response.reply.orEmpty(), fromUser = false))
-                response.eligibility?.let { chatEligibility = it }
+                chatEligibility = response.eligibility
                 chatAiUnavailable = !response.aiAvailable
                 lastChatText = null
                 chatState = OpState()
@@ -189,23 +239,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             browseState = OpState(loading = true)
             try {
                 val list = withGetRetry { api.schemes(query.ifBlank { null }, null) }
-                browseResults = list
+                browseResults = list.filter { it.lastVerifiedOn != null }
                 browseLoaded = true
                 browseStale = false
-                if (query.isBlank() && list.isNotEmpty()) {
-                    prefs.edit().putString(SCHEMES_KEY, gson.toJson(list)).apply()
+                if (query.isBlank()) {
+                    prefs.edit().putString(SCHEMES_KEY, gson.toJson(browseResults)).apply()
                 }
                 browseState = OpState()
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 // Fall back to the last full list so the screen stays useful offline.
-                val cached = if (query.isBlank() && browseResults.isEmpty()) loadCachedSchemes() else emptyList()
+                val cached = if (query.isBlank()) loadCachedSchemes() else emptyList()
                 if (cached.isNotEmpty()) {
                     browseResults = cached
                     browseLoaded = true
                     browseStale = true
                     browseState = OpState()
                 } else {
+                    browseResults = emptyList()
                     browseState = OpState(error = classify(e))
                 }
             }
@@ -293,7 +344,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private companion object {
         const val META_KEY = "meta_json"
-        const val SCHEMES_KEY = "schemes_json"
+        const val SCHEMES_KEY = "schemes_verified_v2"
         const val MAX_GET_RETRIES = 1
         const val RETRY_BASE_DELAY_MS = 600L
     }

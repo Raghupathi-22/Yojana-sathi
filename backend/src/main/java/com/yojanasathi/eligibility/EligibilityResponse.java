@@ -7,7 +7,10 @@ import java.util.List;
 public record EligibilityResponse(Summary summary, List<SchemeMatch> matches) {
 
     /** A scheme the citizen qualifies for, with plain-language reasons (builds trust). */
-    public record SchemeMatch(SchemeDto scheme, List<String> reasons, List<String> toVerify) {
+    public record SchemeMatch(SchemeDto scheme, List<String> reasons, List<String> toVerify, String status) {
+        public SchemeMatch(SchemeDto scheme, List<String> reasons, List<String> toVerify) {
+            this(scheme, reasons, toVerify, toVerify.isEmpty() ? "LIKELY_ELIGIBLE" : "NEEDS_VERIFICATION");
+        }
     }
 
     /**

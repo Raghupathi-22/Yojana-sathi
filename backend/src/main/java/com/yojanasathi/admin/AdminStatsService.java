@@ -40,7 +40,7 @@ public class AdminStatsService {
     public Stats stats() {
         return new Stats(
                 schemes.count(),
-                schemes.countByActiveTrue(),
+                schemes.countByActiveTrueAndLastVerifiedOnIsNotNull(),
                 applications.count(),
                 toMap(applications.countByStatus(), 0),
                 toMap(applications.countByScheme(), 10),

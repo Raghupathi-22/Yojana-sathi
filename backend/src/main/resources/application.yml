@@ -7,7 +7,7 @@ spring:
   datasource:
     url: ${DB_URL:${SPRING_DATASOURCE_URL:jdbc:mysql://localhost:3306/yojanasathi?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Kolkata}}
     username: ${DB_USERNAME:${SPRING_DATASOURCE_USERNAME:root}}
-    password: ${DB_PASSWORD:${SPRING_DATASOURCE_PASSWORD:root}}
+    password: ${DB_PASSWORD:${SPRING_DATASOURCE_PASSWORD:}}
     hikari:
       # Fail fast when the database is unreachable instead of holding requests for the 30s default.
       connection-timeout: ${DB_POOL_CONNECTION_TIMEOUT_MS:10000}
@@ -26,6 +26,7 @@ spring:
     # Dedicated history table: the shared Railway DB already contained another project's flyway_schema_history.
     table: ${FLYWAY_TABLE:yojana_schema_history}
     baseline-on-migrate: false
+    clean-disabled: true
 
 management:
   endpoints:
@@ -34,8 +35,11 @@ management:
         include: health,info
 
 app:
+  sync:
+    enabled: ${OFFICIAL_SYNC_ENABLED:true}
+    cron: "${OFFICIAL_SYNC_CRON:0 0 6,18 * * *}"
   flyway:
-    repair-on-startup: ${FLYWAY_REPAIR_ON_STARTUP:false}
+    adopt-existing-schema: ${FLYWAY_ADOPT_EXISTING_SCHEMA:false}
   admin:
     username: ${ADMIN_USERNAME:admin}
     # Set ADMIN_PASSWORD in the environment. If empty, a random password is generated and logged at startup.

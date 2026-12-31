@@ -1,4 +1,4 @@
-﻿package com.yojanasathi.app.data
+package com.yojanasathi.app.data
 
 import com.google.gson.Gson
 import com.yojanasathi.app.BuildConfig
@@ -14,6 +14,12 @@ import retrofit2.http.Query
 import java.util.concurrent.TimeUnit
 
 interface ApiService {
+    @GET("api/jobs")
+    suspend fun jobs(@Query("scope") scope: String, @Query("state") state: String?, @Query("q") q: String?, @Query("page") page: Int): List<JobPosting>
+
+    @GET("api/jobs/sources")
+    suspend fun jobSources(@Query("scope") scope: String, @Query("state") state: String?): List<OfficialSource>
+
     @GET("api/meta")
     suspend fun meta(): Meta
 

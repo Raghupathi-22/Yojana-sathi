@@ -24,6 +24,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@org.springframework.test.context.jdbc.Sql(statements = "UPDATE schemes SET last_verified_on = CURRENT_DATE WHERE last_verified_on IS NULL")
 class ApiIntegrationTest {
 
     @Autowired
@@ -58,7 +59,7 @@ class ApiIntegrationTest {
         result.get("matches").forEach(m -> codes.add(m.get("scheme").get("code").asText()));
         assertThat(codes).contains("PM_KISAN", "PMJJBY", "PMSBY", "PM_KMY", "TS_KALYANA_LAKSHMI", "PMAY_G")
                 .doesNotContain("PM_JAY_70", "PM_SVANIDHI", "PMS_SC", "IGNOAPS");
-        assertThat(result.get("summary").get("yearlyCash").asLong()).isEqualTo(6000);
+        assertThat(result.get("summary").get("yearlyCash").asLong()).isEqualTo(0);
         assertThat(result.get("matches").get(0).get("reasons").size()).isPositive();
     }
 
@@ -184,4 +185,18 @@ class ApiIntegrationTest {
                 .andExpect(jsonPath("$.aiAvailable").value(false))
                 .andExpect(jsonPath("$.reply").isNotEmpty());
     }
+    @Test
+    void publishedJobsRequireOfficialSourceAndCanBeListed() throws Exception {
+        String payload = """
+                {"title":"Test recruitment","organization":"Test authority","stateCode":"TS",
+                 "officialUrl":"https://www.tgpsc.gov.in/","qualification":"Degree","active":true}
+                """;
+        mvc.perform(post("/api/admin/jobs").with(httpBasic("admin","test-admin-pass"))
+                .contentType(MediaType.APPLICATION_JSON).content(payload)).andExpect(status().isOk());
+        mvc.perform(get("/api/jobs?scope=STATE&state=TS")).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].title").value("Test recruitment"));
+        mvc.perform(get("/api/jobs?scope=CENTRAL")).andExpect(status().isOk()).andExpect(jsonPath("$").isArray());
+        mvc.perform(get("/api/admin/official-updates")).andExpect(status().isUnauthorized());
+    }
+
 }

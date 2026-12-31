@@ -37,6 +37,7 @@
     <button class="tab active" data-tab="check" data-i18n="tabCheck">Check eligibility</button>
     <button class="tab" data-tab="chat" data-i18n="tabChat">Ask in your words</button>
     <button class="tab" data-tab="browse" data-i18n="tabBrowse">All schemes</button>
+    <button class="tab" data-tab="jobs" data-i18n="tabJobs">Government jobs</button>
     <button class="tab" data-tab="track" data-i18n="tabTrack">Track application</button>
   </nav>
 
@@ -82,6 +83,21 @@
     <div id="browse-list"></div>
   </section>
 
+  <!-- Jobs -->
+  <section class="panel hidden" id="tab-jobs">
+    <div class="toolbar">
+      <select id="jobs-scope"><option value="STATE" data-i18n="jobsState">My state jobs</option><option value="CENTRAL" data-i18n="jobsCentral">Central government jobs</option></select>
+      <select id="jobs-state" aria-label="State"><option value="TS">Telangana</option><option value="AP">Andhra Pradesh</option></select>
+      <input id="jobs-q" placeholder="Search jobs" data-i18n-placeholder="jobsSearch">
+      <button class="btn secondary" id="jobs-refresh" data-i18n="jobsRefresh">Refresh</button>
+    </div>
+    <div id="jobs-list"></div>
+    <div class="actions"><button class="btn secondary" id="jobs-prev">←</button><span id="jobs-page">1</span><button class="btn secondary" id="jobs-next">→</button></div>
+    <h3 data-i18n="jobsSources">Official recruitment portals</h3>
+    <div id="jobs-sources"></div>
+    <p class="muted" data-i18n="jobsDisclaimer">Check the official notification for eligibility, deadlines and fees. Listings cover only configured sources.</p>
+  </section>
+
   <!-- Track -->
   <section class="panel hidden" id="tab-track">
     <form id="track-form" class="toolbar">
@@ -125,5 +141,6 @@
 <script src="js/config.js"></script>
 <script src="js/api.js"></script>
 <script src="js/citizen.js"></script>
+<script src="js/jobs.js"></script>
 </body>
 </html>

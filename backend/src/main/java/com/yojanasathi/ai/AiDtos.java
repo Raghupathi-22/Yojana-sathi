@@ -9,6 +9,9 @@ import com.yojanasathi.eligibility.CitizenProfile;
 import com.yojanasathi.eligibility.EligibilityResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
@@ -22,7 +25,7 @@ public final class AiDtos {
 
     /** Partially known profile collected during a chat conversation. */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record ChatProfile(Integer age, Gender gender, String stateCode, Long annualIncome, Occupation occupation,
+    public record ChatProfile(@Min(0) @Max(120) Integer age, Gender gender, @Pattern(regexp = "[A-Z]{2}") String stateCode, @PositiveOrZero Long annualIncome, Occupation occupation,
                               SocialCategory socialCategory, AreaType areaType, Boolean hasDisability) {
 
         public static ChatProfile empty() {

@@ -43,9 +43,9 @@ public record SchemeDto(
     public static SchemeDto from(Scheme s) {
         return new SchemeDto(s.getId(), s.getCode(), s.getName(), s.getShortDescription(), s.getDetails(),
                 s.getCategory(), s.getLevel(), s.getStateCode(), s.getBenefitType(), s.getBenefitAmount(),
-                s.getBenefitText(), List.copyOf(s.getDocuments()), s.getHowToApply(), s.getOfficialUrl(),
+                s.getBenefitText(), s.getDocuments() == null ? List.of() : List.copyOf(s.getDocuments()), s.getHowToApply(), s.getOfficialUrl(),
                 s.getMinAge(), s.getMaxAge(), s.getMaxAnnualIncome(), s.getGender(),
-                Set.copyOf(s.getOccupations()), Set.copyOf(s.getSocialCategories()), s.getAreaType(),
+                s.getOccupations() == null ? Set.of() : Set.copyOf(s.getOccupations()), s.getSocialCategories() == null ? Set.of() : Set.copyOf(s.getSocialCategories()), s.getAreaType(),
                 s.isRequiresDisability(), s.isActive(), s.getLastVerifiedOn(), s.getUpdatedAt());
     }
 }

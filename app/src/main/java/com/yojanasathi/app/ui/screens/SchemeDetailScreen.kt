@@ -49,6 +49,7 @@ fun SchemeDetailScreen(vm: AppViewModel, match: SchemeMatch) {
         Text(scheme.name.orEmpty(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text(scheme.benefitText.orEmpty(), color = Green, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
         Text(scheme.shortDescription.orEmpty())
+        scheme.lastVerifiedOn?.let { Text(stringResource(R.string.job_verified) + ": " + it, style = MaterialTheme.typography.bodySmall) }
 
         if (!match.reasons.isNullOrEmpty()) {
             Text(stringResource(R.string.why), fontWeight = FontWeight.SemiBold)
@@ -88,7 +89,7 @@ private fun ApplyDialog(vm: AppViewModel, match: SchemeMatch, onClose: () -> Uni
     var district by remember { mutableStateOf("") }
     var consent by remember { mutableStateOf(false) }
     val done = vm.applied
-    val states = vm.meta?.states.orEmpty()
+    val states = vm.availableStates()
     val valid = name.isNotBlank() && Regex("[6-9][0-9]{9}").matches(phone) && state.isNotBlank() && district.isNotBlank() && consent
 
     AlertDialog(

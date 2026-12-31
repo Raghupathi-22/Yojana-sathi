@@ -16,7 +16,7 @@ import java.util.Map;
 public class VersionController {
 
     private static final List<String> REQUIRED_TABLES =
-            List.of("schemes", "benefit_applications", "eligibility_checks");
+            List.of("schemes", "benefit_applications", "eligibility_checks", "job_postings", "official_updates");
 
     private final ObjectProvider<BuildProperties> build;
     private final JdbcTemplate jdbc;
@@ -50,7 +50,7 @@ public class VersionController {
             String history = env.getProperty("spring.flyway.table", "flyway_schema_history");
             try {
                 db.put("flywayLatestVersion", jdbc.queryForObject(
-                        "select max(cast(version as unsigned)) from " + history + " where success = 1", String.class));
+                        "select max(version) from " + history + " where success = 1", String.class));
                 db.put("flywayFailedMigrations", jdbc.queryForObject(
                         "select count(*) from " + history + " where success = 0", Integer.class));
             } catch (RuntimeException e) {
@@ -67,7 +67,7 @@ public class VersionController {
 
     private boolean tableExists(String name) {
         try {
-            jdbc.queryForObject("select count(*) from " + name, Integer.class);
+            jdbc.queryForList("select 1 from " + name + " where 1=0");
             return true;
         } catch (RuntimeException e) {
             return false;

@@ -33,7 +33,7 @@ public class ApplicationService {
     @Transactional
     public TrackingResponse create(CreateApplicationRequest request) {
         Scheme scheme = schemeService.getEntity(request.schemeId());
-        if (!scheme.isActive()) {
+        if (!scheme.isActive() || scheme.getLastVerifiedOn() == null) {
             throw new IllegalArgumentException("This scheme is not open for applications");
         }
         BenefitApplication a = new BenefitApplication();

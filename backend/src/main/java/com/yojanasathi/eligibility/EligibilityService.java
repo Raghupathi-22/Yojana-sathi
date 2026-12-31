@@ -34,7 +34,7 @@ public class EligibilityService {
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(EligibilityService.class);
 
     public EligibilityResponse check(CitizenProfile profile, String channel) {
-        List<SchemeMatch> matches = schemeRepository.findByActiveTrueOrderByNameAsc().stream()
+        List<SchemeMatch> matches = schemeRepository.findByActiveTrueAndLastVerifiedOnIsNotNullOrderByNameAsc().stream()
                 .map(s -> evaluate(s, profile))
                 .flatMap(Optional::stream)
                 .sorted(Comparator.comparing((SchemeMatch m) -> m.toVerify().size())
@@ -141,6 +141,23 @@ public class EligibilityService {
             }
         }
 
+        // These material exclusions cannot yet be inferred from the basic profile.
+        switch (s.getCode()) {
+            case "PM_KISAN" -> verify.add("Confirm land ownership and official exclusion criteria, including tax status");
+            case "PMJJBY", "PMSBY" -> verify.add("Confirm bank account, enrollment consent, premium and official policy conditions");
+            case "PM_JAY_70" -> verify.add("Confirm Aadhaar age, enrollment and family or existing public health coverage conditions");
+            case "APY" -> verify.add("Confirm income-tax payer status and subscription requirements");
+            case "PM_JAY" -> verify.add("Confirm beneficiary-list eligibility on the official portal");
+            case "PMUY" -> verify.add("Confirm eligible household and existing LPG connection status");
+            case "PMAY_G" -> verify.add("Confirm housing and official beneficiary-list eligibility");
+            case "PM_KMY" -> verify.add("Confirm qualifying landholding and pension exclusions");
+            case "PM_SYM" -> verify.add("Confirm unorganised work, individual monthly income and social security exclusions");
+            case "TS_KALYANA_LAKSHMI" -> verify.add("Confirm marriage, domicile and category-specific requirements");
+            case "PM_MUDRA", "PM_SVANIDHI", "PM_VISHWAKARMA" -> verify.add("Confirm occupation-specific and official lending or enrollment conditions");
+            case "IGNOAPS" -> verify.add("Confirm applicable BPL and local pension conditions");
+            case "PMS_SC" -> verify.add("Confirm qualifying course, institution and scholarship conditions");
+            default -> { }
+        }
         return Optional.of(new SchemeMatch(SchemeDto.from(s), reasons, verify));
     }
 
@@ -148,6 +165,7 @@ public class EligibilityService {
         long yearly = 0, oneTime = 0, cover = 0, maxLoan = 0;
         int pensions = 0;
         for (SchemeMatch m : matches) {
+            if (!m.toVerify().isEmpty()) continue; // Never count an uncertain benefit as confirmed.
             long amount = m.scheme().benefitAmount() == null ? 0 : m.scheme().benefitAmount();
             switch (m.scheme().benefitType()) {
                 case CASH_YEARLY -> yearly += amount;

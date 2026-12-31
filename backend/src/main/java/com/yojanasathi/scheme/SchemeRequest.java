@@ -73,7 +73,11 @@ public record SchemeRequest(
         s.setSocialCategories(socialCategories);
         s.setAreaType(areaType);
         s.setRequiresDisability(requiresDisability);
-        s.setActive(active == null || active);
+        s.setActive(Boolean.TRUE.equals(active));
         s.setLastVerifiedOn(lastVerifiedOn);
+        if (Boolean.TRUE.equals(active) && (lastVerifiedOn == null || s.getOfficialUrl() == null))
+            throw new IllegalArgumentException("Official source and verification date are required to publish");
+        if (lastVerifiedOn != null && lastVerifiedOn.isAfter(LocalDate.now(java.time.ZoneId.of("Asia/Kolkata"))))
+            throw new IllegalArgumentException("Verification date cannot be in the future");
     }
 }
