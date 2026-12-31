@@ -174,7 +174,7 @@ The root [Dockerfile](Dockerfile) packages the Spring Boot backend **and** the P
 |---|---|---|
 | GET | `/api/meta` | States, occupations, categories (for forms) |
 | GET | `/api/schemes?q=&category=&state=&page=&size=` | Active schemes (central + given state), array response retained |
-| GET | `/api/jobs?scope=&state=&q=&page=&size=&district=&qualification=&employmentType=&jobCategory=&status=` | Published official notices, paged as an array |
+| GET | `/api/jobs?scope=&state=&q=&page=&size=&district=&qualification=&employmentType=&jobCategory=&status=` | Published official notices, paged as an array; `scope=STATE` filters physical posting locations independently of employer type |
 | GET | `/api/jobs/{id}` | Official job notice details |
 | GET | `/api/jobs/sources?scope=&state=` | Configured official recruitment links |
 | GET | `/api/schemes/{id}` | Scheme details |
@@ -221,7 +221,7 @@ cd ..
 .\gradlew.bat clean testDebugUnitTest assembleDebug
 ```
 
-The backend integration suite runs Flyway V1–V5 against H2 in MySQL mode; run `.\mvnw.cmd clean package` separately for the packaged artifact.
+The backend integration suite runs Flyway V1–V6 against H2 in MySQL mode, including a migration test that verifies existing Telangana jobs are preserved and backfilled with posting locations. Run `.\mvnw.cmd clean package` for the packaged artifact.
 
 ---
 

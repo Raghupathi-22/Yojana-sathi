@@ -93,6 +93,8 @@ data class JobPosting(
     val startDate: String?, val deadline: String?, val selectionProcess: String?,
     val details: String?, val officialUrl: String?, val applyUrl: String?, val verifiedOn: String?, val status: String?,
     val district: String? = null, val jobCategory: String? = null, val employmentType: String? = null,
-    val sourceName: String? = null, val lastSyncedAt: String? = null, val publicationStatus: String? = null
+    val sourceName: String? = null, val lastSyncedAt: String? = null, val publicationStatus: String? = null,
+    val employerType: String? = null, val postingStates: List<String> = emptyList(),
+    val postingDistricts: List<String> = emptyList()
 )
 data class OfficialSource(val name: String?, val stateCode: String?, val kind: String?, val url: String?, val feedType: String?)

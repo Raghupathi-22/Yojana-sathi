@@ -12,6 +12,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.time.LocalDate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
@@ -210,6 +211,75 @@ class ApiIntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$").isArray());
         mvc.perform(get("/api/jobs?scope=CENTRAL")).andExpect(status().isOk()).andExpect(jsonPath("$").isArray());
         mvc.perform(get("/api/admin/official-updates")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void stateJobsAreFilteredByPostingLocationInsteadOfEmployerType() throws Exception {
+        String payload = """
+                {"title":"Central employer located in Telangana unique test",
+                 "organization":"Central institution test","employerType":"GOVERNMENT_INSTITUTION",
+                 "postingStates":["TS"],"postingDistricts":["Yadadri Bhuvanagiri"],
+                 "officialUrl":"https://upsc.gov.in/advertisements/telangana-location-test.pdf",
+                 "active":true}
+                """;
+        mvc.perform(post("/api/admin/jobs").with(httpBasic("admin","test-admin-pass"))
+                .contentType(MediaType.APPLICATION_JSON).content(payload)).andExpect(status().isOk());
+
+        JsonNode locatedJobs=body(mvc.perform(get("/api/jobs").param("scope","STATE").param("state","TS")
+                .param("q","central employer located"))
+                .andExpect(status().isOk()));
+        assertThat(locatedJobs.toString()).contains("\"employerType\":\"GOVERNMENT_INSTITUTION\"",
+                "\"postingStates\":[\"TS\"]","\"postingDistricts\":[\"Yadadri Bhuvanagiri\"]");
+        mvc.perform(get("/api/jobs").param("scope","STATE").param("state","TS")
+                        .param("district","Yadadri").param("q","central employer located"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$").isNotEmpty());
+        mvc.perform(get("/api/jobs").param("scope","CENTRAL").param("q","central employer located"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$").isNotEmpty());
+        mvc.perform(get("/api/jobs").param("scope","ALL").param("q","central employer located").param("district",""))
+                .andExpect(status().isOk()).andExpect(jsonPath("$").isNotEmpty());
+        mvc.perform(get("/api/jobs").param("scope","STATE").param("state","AP")
+                        .param("q","central employer located"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
+
+        String stateInstitution="""
+                {"title":"State institution classification test","organization":"Telangana public institution",
+                 "stateCode":"TS","employerType":"GOVERNMENT_INSTITUTION","postingStates":["TS"],
+                 "officialUrl":"https://upsc.gov.in/advertisements/state-institution-test.pdf","active":true}
+                """;
+        mvc.perform(post("/api/admin/jobs").with(httpBasic("admin","test-admin-pass"))
+                        .contentType(MediaType.APPLICATION_JSON).content(stateInstitution))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/jobs").param("scope","CENTRAL").param("q","state institution classification test"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
+        mvc.perform(get("/api/jobs").param("scope","STATE").param("state","TS")
+                        .param("q","state institution classification test"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$").isNotEmpty());
+
+        JsonNode sources=body(mvc.perform(get("/api/jobs/sources").param("scope","CENTRAL")));
+        assertThat(sources.toString()).contains("AIIMS Bibinagar recruitment")
+                .doesNotContain("Jagtial district recruitment");
+    }
+
+    @Test
+    void expiredJobsAreClosedAndNeverReturnedAsOpenOrUpcoming() throws Exception {
+        LocalDate today=LocalDate.now(java.time.ZoneId.of("Asia/Kolkata"));
+        String payload="""
+                {"title":"Expired notice status test","organization":"Test district authority",
+                 "stateCode":"TS","startDate":"%s","deadline":"%s",
+                 "officialUrl":"https://upsc.gov.in/advertisements/expired-status-test.pdf","active":true}
+                """.formatted(today.minusDays(10),today.minusDays(1));
+        mvc.perform(post("/api/admin/jobs").with(httpBasic("admin","test-admin-pass"))
+                        .contentType(MediaType.APPLICATION_JSON).content(payload))
+                .andExpect(status().isOk());
+
+        mvc.perform(get("/api/jobs").param("scope","STATE").param("state","TS").param("q","expired notice status test"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].status").value("CLOSED"));
+        mvc.perform(get("/api/jobs").param("scope","STATE").param("state","TS")
+                        .param("q","expired notice status test").param("status","OPEN"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
+        mvc.perform(get("/api/jobs").param("scope","STATE").param("state","TS")
+                        .param("q","expired notice status test").param("status","UPCOMING"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
     }
 
 }
