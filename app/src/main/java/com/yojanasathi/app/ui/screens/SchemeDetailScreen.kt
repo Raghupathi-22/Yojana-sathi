@@ -49,6 +49,7 @@ fun SchemeDetailScreen(vm: AppViewModel, match: SchemeMatch) {
         Text(scheme.name.orEmpty(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text(scheme.benefitText.orEmpty(), color = Green, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
         Text(scheme.shortDescription.orEmpty())
+        Text(stringResource(R.string.eligibility_disclaimer), style = MaterialTheme.typography.bodySmall, color = Orange)
         scheme.lastVerifiedOn?.let { Text(stringResource(R.string.job_verified) + ": " + it, style = MaterialTheme.typography.bodySmall) }
 
         if (!match.reasons.isNullOrEmpty()) {

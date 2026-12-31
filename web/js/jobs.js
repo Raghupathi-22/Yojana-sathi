@@ -25,10 +25,10 @@ async function loadJobs(reset=false){
  try{
   const list=await Api.get('/api/jobs?'+params);
   if(generation!==jobsGeneration)return;
-  $('jobs-list').innerHTML=list.map(j=>`<article class="scheme"><span class="tag">${esc(j.status)}</span><h3>${esc(j.title)}</h3><p>${esc(j.organization)}</p>
-   <p><strong>Qualification:</strong> ${esc(j.qualification||'Confirm official notice')} · <strong>Vacancies:</strong> ${esc(j.vacancies??'Not specified')}</p>
-   <p><strong>Deadline:</strong> ${esc(j.deadline||'Confirm official notice')}</p>
-   <details><summary>View complete details</summary>${[['Notification',j.notificationNumber],['Age',j.ageRequirements],['Pay scale',j.payScale],['Fee',j.applicationFee],['Start',j.startDate],['Selection',j.selectionProcess],['Details',j.details],['Verified on',j.verifiedOn]].map(([k,v])=>`<p><strong>${esc(k)}:</strong> ${esc(v||'Confirm official notice')}</p>`).join('')}</details>
+  $('jobs-list').innerHTML=list.map(j=>`<article class="scheme"><span class="tag">${esc(j.publicationStatus||'')} · ${esc(j.status)}</span><h3>${esc(j.title)}</h3><p>${esc(j.organization)} · ${esc(j.employmentType&&j.employmentType!=='UNKNOWN'?j.employmentType.replaceAll('_',' '):'Employment type: refer to official notification')}</p>
+   <p><strong>Qualification:</strong> ${esc(j.qualification||'Refer to official notification.')} · <strong>Vacancies:</strong> ${esc(j.vacancies??'Refer to official notification.')}</p>
+   <p><strong>Deadline:</strong> ${esc(j.deadline||'Refer to official notification.')}</p>
+   <details><summary>View complete details</summary>${[['District',j.district],['Category',j.jobCategory],['Notification',j.notificationNumber],['Age',j.ageRequirements],['Pay scale',j.payScale],['Fee',j.applicationFee],['Start',j.startDate],['Selection',j.selectionProcess],['Details',j.details],['Source',j.sourceName],['Verified on',j.verifiedOn]].map(([k,v])=>`<p><strong>${esc(k)}:</strong> ${esc(v||'Refer to official notification.')}</p>`).join('')}</details>
    <div class="actions"><a href="${esc(safeUrl(j.officialUrl))}" target="_blank" rel="noopener noreferrer">Official notice ↗</a>
    ${j.status!=='CLOSED'?`<a class="btn" href="${esc(safeUrl(j.applyUrl||j.officialUrl))}" target="_blank" rel="noopener noreferrer">Apply on official website</a>`:''}</div></article>`).join('')||'<p class="notice info">No verified jobs yet. Check the official sources below.</p>';
   $('jobs-prev').disabled=jobsPage===0;$('jobs-next').disabled=list.length<50;$('jobs-page').textContent=String(jobsPage+1);

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -21,6 +22,7 @@ import com.yojanasathi.app.data.ApiClient
 import com.yojanasathi.app.data.JobPosting
 import com.yojanasathi.app.data.OfficialSource
 import com.yojanasathi.app.ui.AppViewModel
+import com.yojanasathi.app.ui.Dropdown
 import com.yojanasathi.app.ui.SkeletonList
 import com.yojanasathi.app.ui.theme.Teal
 import kotlinx.coroutines.CancellationException
@@ -28,9 +30,16 @@ import kotlinx.coroutines.delay
 
 @Composable
 fun JobsScreen(vm: AppViewModel, central: Boolean, onSwitchScope: ()->Unit, onOpen: (JobPosting)->Unit) {
-    val scope = if (central) "CENTRAL" else "STATE"
+    val allJobsLabel = stringResource(R.string.job_all)
+    var allStates by remember { mutableStateOf(false) }
+    val scope = if (allStates) "ALL" else if (central) "CENTRAL" else "STATE"
     val state = if (central) null else vm.homeState
     var query by remember { mutableStateOf("") }
+    var district by remember { mutableStateOf("") }
+    var qualification by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf("") }
+    var employmentType by remember { mutableStateOf<String?>(null) }
+    var statusFilter by remember { mutableStateOf<String?>(null) }
     var savedOnly by remember { mutableStateOf(false) }
     var page by remember { mutableStateOf(0) }
     var refresh by remember { mutableStateOf(0) }
@@ -38,17 +47,18 @@ fun JobsScreen(vm: AppViewModel, central: Boolean, onSwitchScope: ()->Unit, onOp
     var sources by remember { mutableStateOf<List<OfficialSource>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf(false) }
-    LaunchedEffect(scope,state,query,page,refresh) {
+    LaunchedEffect(scope,state,query,district,qualification,category,employmentType,statusFilter,page,refresh) {
         loading=true; error=false
         if (query.isNotBlank()) delay(250)
-        try { jobs=ApiClient.service.jobs(scope,state,query.ifBlank { null },page) }
+        try { jobs=ApiClient.service.jobs(scope,state,query.ifBlank { null },page,employmentType,category.ifBlank { null },
+            district.ifBlank { null },qualification.ifBlank { null },statusFilter) }
         catch (e:CancellationException) { throw e }
         catch (e:Exception) { jobs=emptyList(); error=true }
         finally { loading=false }
     }
     LaunchedEffect(scope,state,refresh) {
         sources = emptyList()
-        try { sources=ApiClient.service.jobSources(scope,state) }
+        try { sources=ApiClient.service.jobSources(if(scope=="ALL") "ALL" else scope,state) }
         catch (e:CancellationException) { throw e }
         catch (e:Exception) {
             // Direct official links remain useful even if the app server is temporarily down.
@@ -66,19 +76,41 @@ fun JobsScreen(vm: AppViewModel, central: Boolean, onSwitchScope: ()->Unit, onOp
     }
     val context=LocalContext.current
     Column(Modifier.fillMaxSize().padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.fillMaxWidth().padding(top=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected=!central,onClick={if(central) onSwitchScope()},label={Text(stringResource(R.string.home_state_jobs))},modifier=Modifier.weight(1f))
-            FilterChip(selected=central,onClick={if(!central) onSwitchScope()},label={Text(stringResource(R.string.nav_central))},modifier=Modifier.weight(1f))
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected=!central&&!allStates,onClick={allStates=false;if(central) onSwitchScope()},label={Text(stringResource(R.string.home_state_jobs))})
+            FilterChip(selected=central&&!allStates,onClick={allStates=false;if(!central) onSwitchScope()},label={Text(stringResource(R.string.nav_central))})
+            FilterChip(selected=allStates,onClick={allStates=true},label={Text(stringResource(R.string.all_states))})
         }
-        if(!central) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+        if(!central&&!allStates) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
             Text(stringResource(R.string.state),style=MaterialTheme.typography.titleMedium,modifier=Modifier.padding(top=10.dp))
             StatePicker(vm)
         }
         OutlinedTextField(query,{query=it;page=0}, label={Text(stringResource(R.string.job_search))},
             singleLine=true,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp))
-        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(district,{district=it;page=0},label={Text(stringResource(R.string.district))},
+                singleLine=true,modifier=Modifier.weight(1f))
+            OutlinedTextField(qualification,{qualification=it;page=0},label={Text(stringResource(R.string.job_qualification))},
+                singleLine=true,modifier=Modifier.weight(1f))
+        }
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(category,{category=it;page=0},label={Text(stringResource(R.string.job_category))},
+                singleLine=true,modifier=Modifier.weight(1f))
+            Dropdown(
+                title = stringResource(R.string.job_type),
+                value = employmentType.orEmpty(),
+                options = listOf("", "PERMANENT", "CONTRACT", "TEMPORARY", "OUTSOURCING", "WALK_IN", "APPRENTICESHIP", "INTERNSHIP", "PART_TIME", "PROJECT"),
+                label = { it.ifBlank { allJobsLabel }.replace('_',' ') },
+                onSelect = { employmentType=it.ifBlank { null };page=0 },
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
             FilterChip(selected=!savedOnly,onClick={savedOnly=false},label={Text(stringResource(R.string.job_all))})
             FilterChip(selected=savedOnly,onClick={savedOnly=true},label={Text(stringResource(R.string.job_saved))})
+            FilterChip(selected=statusFilter=="OPEN",onClick={statusFilter=if(statusFilter=="OPEN") null else "OPEN";page=0},label={Text("Open")})
+            FilterChip(selected=statusFilter=="UPCOMING",onClick={statusFilter=if(statusFilter=="UPCOMING") null else "UPCOMING";page=0},label={Text("Upcoming")})
+            FilterChip(selected=employmentType=="WALK_IN",onClick={employmentType=if(employmentType=="WALK_IN") null else "WALK_IN";page=0},label={Text("Walk-in")})
             TextButton(onClick={refresh++}) { Text(stringResource(R.string.retry)) }
         }
         if(loading) SkeletonList(3)
@@ -96,10 +128,16 @@ fun JobsScreen(vm: AppViewModel, central: Boolean, onSwitchScope: ()->Unit, onOp
                     Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
                             Text(job.organization.orEmpty(),color=Teal,style=MaterialTheme.typography.labelLarge, modifier=Modifier.weight(1f))
-                            Text(job.status.orEmpty().replace('_',' '),style=MaterialTheme.typography.labelSmall,color=Teal)
+                            Text(
+                                listOfNotNull(job.publicationStatus?.takeIf { it.isNotBlank() }?.replace('_',' '),
+                                    job.status?.takeIf { it.isNotBlank() }?.replace('_',' ')).joinToString(" · "),
+                                style=MaterialTheme.typography.labelSmall,color=Teal)
                         }
                         Text(job.title.orEmpty(),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+                        Text(job.employmentType?.takeIf { it!="UNKNOWN" }?.replace('_',' ') ?: stringResource(R.string.job_confirm),
+                            style=MaterialTheme.typography.bodySmall)
                         job.qualification?.takeIf {it.isNotBlank()}?.let {Text(it,style=MaterialTheme.typography.bodyMedium)}
+                        job.vacancies?.let { Text(stringResource(R.string.job_vacancies)+": "+it,style=MaterialTheme.typography.bodySmall) }
                         Text(stringResource(R.string.job_deadline)+": "+(job.deadline?:stringResource(R.string.job_confirm)),style=MaterialTheme.typography.bodySmall)
                         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                             Button(onClick={onOpen(job)},modifier=Modifier.weight(1f)) {Text(stringResource(R.string.job_view))}
@@ -147,7 +185,8 @@ fun JobDetailScreen(job:JobPosting, vm:AppViewModel) {
             R.string.job_pay to job.payScale,R.string.job_fee to job.applicationFee,
             R.string.job_start to job.startDate,R.string.job_deadline to job.deadline,
             R.string.job_selection to job.selectionProcess,R.string.job_details to job.details,
-            R.string.job_verified to job.verifiedOn
+            R.string.job_verified to job.verifiedOn,R.string.district to job.district,
+            R.string.job_source to job.sourceName,R.string.job_type to job.employmentType
         )
         fields.forEach { (label,value)->
             Column(verticalArrangement=Arrangement.spacedBy(2.dp)) {

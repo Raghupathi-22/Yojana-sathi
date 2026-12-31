@@ -166,6 +166,11 @@ class ApiIntegrationTest {
         mvc.perform(get("/api/schemes?state=TS")).andExpect(status().isOk()).andExpect(jsonPath("$").isArray());
         mvc.perform(get("/api/schemes?category=AGRICULTURE")).andExpect(status().isOk()).andExpect(jsonPath("$").isArray());
         mvc.perform(get("/api/schemes/" + schemeId("PM_KISAN"))).andExpect(status().isOk());
+        JsonNode first = body(mvc.perform(get("/api/schemes?page=0&size=2")));
+        JsonNode second = body(mvc.perform(get("/api/schemes?page=1&size=2")));
+        assertThat(first).hasSize(2);
+        assertThat(second).hasSize(2);
+        assertThat(first.get(0).get("id").asLong()).isNotEqualTo(second.get(0).get("id").asLong());
     }
 
     @Test
@@ -194,7 +199,15 @@ class ApiIntegrationTest {
         mvc.perform(post("/api/admin/jobs").with(httpBasic("admin","test-admin-pass"))
                 .contentType(MediaType.APPLICATION_JSON).content(payload)).andExpect(status().isOk());
         mvc.perform(get("/api/jobs?scope=STATE&state=TS")).andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].title").value("Test recruitment"));
+                .andExpect(jsonPath("$[0].title").value("Test recruitment"))
+                .andExpect(jsonPath("$[0].status").value("CONFIRM_DEADLINE"))
+                .andExpect(jsonPath("$[0].publicationStatus").value("DETAILS_VERIFIED"));
+        mvc.perform(post("/api/admin/jobs").with(httpBasic("admin","test-admin-pass"))
+                .contentType(MediaType.APPLICATION_JSON).content(payload)).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/jobs?scope=STATE&state=TS&status=OPEN"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
+        mvc.perform(get("/api/jobs?scope=ALL&size=5"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$").isArray());
         mvc.perform(get("/api/jobs?scope=CENTRAL")).andExpect(status().isOk()).andExpect(jsonPath("$").isArray());
         mvc.perform(get("/api/admin/official-updates")).andExpect(status().isUnauthorized());
     }

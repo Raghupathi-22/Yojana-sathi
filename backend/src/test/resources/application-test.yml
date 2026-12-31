@@ -5,6 +5,9 @@ spring:
     password:
 
 app:
+  sync:
+    enabled: false
+    initial-backfill-enabled: false
   admin:
     username: admin
     password: test-admin-pass

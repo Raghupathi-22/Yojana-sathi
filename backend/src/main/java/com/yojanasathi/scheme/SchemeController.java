@@ -22,8 +22,10 @@ public class SchemeController {
     @GetMapping
     public List<SchemeDto> list(@RequestParam(required = false) Category category,
                                 @RequestParam(required = false) String state,
-                                @RequestParam(required = false) String q) {
-        return service.search(category, state, q, false);
+                                @RequestParam(required = false) String q,
+                                @RequestParam(defaultValue = "0") int page,
+                                @RequestParam(defaultValue = "50") int size) {
+        return service.search(category, state, q, false, page, size);
     }
 
     @GetMapping("/{id}")

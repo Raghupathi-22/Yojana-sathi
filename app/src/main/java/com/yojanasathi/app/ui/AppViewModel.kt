@@ -129,6 +129,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var chatAiUnavailable by mutableStateOf(false); private set
 
     var browseQuery by mutableStateOf("")
+    var browseCategory by mutableStateOf("")
+        private set
+    var browsePage by mutableStateOf(0)
+        private set
     var browseResults by mutableStateOf<List<Scheme>>(emptyList()); private set
     var browseLoaded by mutableStateOf(false); private set
     var browseStale by mutableStateOf(false); private set
@@ -233,23 +237,41 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun searchSchemes(query: String) {
         browseQuery = query
+        browsePage = 0
+        loadBrowsePage()
+    }
+
+    fun filterSchemes(category: String) {
+        browseCategory = category
+        browsePage = 0
+        loadBrowsePage()
+    }
+
+    fun pageSchemes(page: Int) {
+        browsePage = page.coerceIn(0, 1000)
+        loadBrowsePage()
+    }
+
+    private fun loadBrowsePage() {
         browseJob?.cancel()
         browseJob = viewModelScope.launch {
-            if (query.isNotBlank()) delay(300)
+            if (browseQuery.isNotBlank()) delay(300)
             browseState = OpState(loading = true)
             try {
-                val list = withGetRetry { api.schemes(query.ifBlank { null }, null) }
+                val list = withGetRetry {
+                    api.schemes(browseQuery.ifBlank { null }, homeState, browsePage, 50, browseCategory.ifBlank { null })
+                }
                 browseResults = list.filter { it.lastVerifiedOn != null }
                 browseLoaded = true
                 browseStale = false
-                if (query.isBlank()) {
+                if (browsePage == 0 && browseQuery.isBlank() && browseCategory.isBlank()) {
                     prefs.edit().putString(SCHEMES_KEY, gson.toJson(browseResults)).apply()
                 }
                 browseState = OpState()
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 // Fall back to the last full list so the screen stays useful offline.
-                val cached = if (query.isBlank()) loadCachedSchemes() else emptyList()
+                val cached = if (browsePage == 0 && browseQuery.isBlank() && browseCategory.isBlank()) loadCachedSchemes() else emptyList()
                 if (cached.isNotEmpty()) {
                     browseResults = cached
                     browseLoaded = true

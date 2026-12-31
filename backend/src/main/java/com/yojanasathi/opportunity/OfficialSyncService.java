@@ -2,7 +2,9 @@ package com.yojanasathi.opportunity;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -22,7 +24,9 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HexFormat;
@@ -35,33 +39,56 @@ public class OfficialSyncService {
     private static final int MAX_BYTES = 2_000_000;
     private final JdbcTemplate jdbc;
     private final boolean enabled;
+    private final boolean initialBackfillEnabled;
+    private final long sourceDelayMillis;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8))
             .followRedirects(HttpClient.Redirect.NEVER).build();
 
-    public OfficialSyncService(JdbcTemplate jdbc, @Value("${app.sync.enabled:true}") boolean enabled) {
-        this.jdbc = jdbc; this.enabled = enabled;
+    public OfficialSyncService(JdbcTemplate jdbc, @Value("${app.sync.enabled:true}") boolean enabled,
+                               @Value("${app.sync.initial-backfill-enabled:true}") boolean initialBackfillEnabled,
+                               @Value("${app.sync.source-delay-ms:1000}") long sourceDelayMillis) {
+        this.jdbc = jdbc;
+        this.enabled = enabled;
+        this.initialBackfillEnabled = initialBackfillEnabled;
+        this.sourceDelayMillis = Math.max(0, sourceDelayMillis);
     }
 
-    @Scheduled(cron = "${app.sync.cron:0 0 6,18 * * *}", zone = "Asia/Kolkata")
-    public void scheduled() { if (enabled) run(); }
+    @Scheduled(cron = "${app.sync.jobs-cron:0 0 */6 * * *}", zone = "Asia/Kolkata")
+    public void scheduledJobs() { if (enabled) run(java.util.Set.of("JOB")); }
+
+    @Scheduled(cron = "${app.sync.schemes-cron:0 0 6,18 * * *}", zone = "Asia/Kolkata")
+    public void scheduledSchemes() { if (enabled) run(java.util.Set.of("SCHEME")); }
+
+    @EventListener(ApplicationReadyEvent.class)
+    public void initialBackfill() { if (enabled && initialBackfillEnabled) runAsync(); }
 
     @org.springframework.scheduling.annotation.Async
     public void runAsync() { run(); }
 
     /** A bounded DB lease, including across replicas; a crashed instance eventually releases itself. */
     public boolean run() {
+        return run(java.util.Set.of("JOB", "SCHEME"));
+    }
+
+    boolean run(java.util.Set<String> kinds) {
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
         if (jdbc.update("UPDATE official_sync_lock SET lease_until=? WHERE id=1 AND lease_until<=?",
-                now.plusMinutes(20), now) != 1) return false;
+                now.plusMinutes(60), now) != 1) return false;
         try {
             for (var source : OfficialSources.SOURCES) {
-                if (source.feedType().equals("LINK")) continue;
+                if (!kinds.contains(source.kind())) continue;
+                if (source.feedType().equals("LINK")) {
+                    record(source.name(), "SKIPPED", 0, 0, 0, "Link-only source; no verified feed or permitted adapter is configured");
+                    continue;
+                }
                 int inserted = 0;
+                int published = 0;
                 try {
+                    jdbc.update("UPDATE official_sync_lock SET lease_until=? WHERE id=1",
+                            LocalDateTime.now(ZoneOffset.UTC).plusMinutes(60));
                     if (!OfficialSources.isOfficial(source.url())) throw new IllegalArgumentException("Unapproved source URL");
-                    var response = http.send(HttpRequest.newBuilder(URI.create(source.url()))
-                            .timeout(Duration.ofSeconds(20)).header("User-Agent", "YojanaSathi/1.1 government-notice-monitor")
-                            .GET().build(), HttpResponse.BodyHandlers.ofInputStream());
+                    if (sourceDelayMillis > 0) Thread.sleep(sourceDelayMillis);
+                    var response = fetch(source.url());
                     byte[] bytes;
                     try (var input = response.body()) {
                         if (response.statusCode() != 200) throw new IllegalStateException("HTTP " + response.statusCode());
@@ -81,19 +108,31 @@ public class OfficialSyncService {
                                 ? text.matches(".*(scheme|yojana|benefit|welfare|scholarship|pension|subsidy|योजना|పథకం).*")
                                 : text.matches(".*(recruit|vacanc|advertisement|notification|appointment|posts|application).*");
                         if (!relevant) continue;
+                        boolean publishJob = source.kind().equals("JOB")
+                                && source.feedType().equals("HTML")
+                                && OfficialSources.isRecruitmentNoticeTitle(title);
+                        if (publishJob) {
+                            publishOfficialJob(source, title, notice.url());
+                            published++;
+                        }
                         String key = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
                                 .digest((source.name()+"\n"+notice.url()+"\n"+title).getBytes(StandardCharsets.UTF_8)));
                         if (jdbc.queryForObject("SELECT COUNT(*) FROM official_updates WHERE fingerprint=?", Integer.class, key) == 0) {
                             jdbc.update("INSERT INTO official_updates(fingerprint,kind,source_name,state_code,title,official_url,discovered_at,review_status) VALUES (?,?,?,?,?,?,?,?)",
                                     key, source.kind(), source.name(), source.stateCode(), title.substring(0, Math.min(title.length(),500)),
-                                    notice.url(), LocalDateTime.now(ZoneOffset.UTC), "PENDING");
+                                    notice.url(), LocalDateTime.now(ZoneOffset.UTC), publishJob ? "PUBLISHED" : "PENDING");
                             inserted++;
+                        } else if (publishJob) {
+                            jdbc.update("UPDATE official_updates SET review_status='PUBLISHED' WHERE fingerprint=? AND review_status='PENDING'", key);
                         }
                     }
-                    record(source.name(), "OK", inserted, "Source checked; discovered items require review");
+                    record(source.name(), "OK", inserted, published,
+                            Math.max(0, inserted - published),
+                            "Official notices are published when the title and source URL pass validation; other items remain pending review");
                 } catch (Exception ex) {
                     log.warn("Official source {} could not be checked: {}", source.name(), ex.getClass().getSimpleName());
-                    record(source.name(), "FAILED", inserted, ex.getClass().getSimpleName());
+                    record(source.name(), "FAILED", inserted, published,
+                            Math.max(0, inserted - published), ex.getClass().getSimpleName());
                     if (ex instanceof InterruptedException) { Thread.currentThread().interrupt(); break; }
                 }
             }
@@ -103,9 +142,84 @@ public class OfficialSyncService {
         }
     }
 
-    private void record(String source, String result, int n, String note) {
-        jdbc.update("INSERT INTO official_sync_runs(source_name,checked_at,result,discovered_count,note) VALUES (?,?,?,?,?)",
-                source, LocalDateTime.now(ZoneOffset.UTC), result, n, note);
+    private HttpResponse<java.io.InputStream> fetch(String url) throws Exception {
+        Exception lastFailure = null;
+        for (int attempt = 0; attempt < 3; attempt++) {
+            try {
+                var response = http.send(HttpRequest.newBuilder(URI.create(url))
+                                .timeout(Duration.ofSeconds(20))
+                                .header("User-Agent", "YojanaSathi/1.1 government-notice-monitor")
+                                .GET().build(),
+                        HttpResponse.BodyHandlers.ofInputStream());
+                if ((response.statusCode() == 429 || response.statusCode() >= 500) && attempt < 2) {
+                    response.body().close();
+                    Thread.sleep(500L * (attempt + 1));
+                    continue;
+                }
+                return response;
+            } catch (java.io.IOException ex) {
+                lastFailure = ex;
+                if (attempt == 2) throw ex;
+                Thread.sleep(500L * (attempt + 1));
+            }
+        }
+        throw lastFailure == null ? new IllegalStateException("Could not fetch official source") : lastFailure;
+    }
+
+    void publishOfficialJob(OfficialSources.Source source, String title, String officialUrl) throws Exception {
+        if (!OfficialSources.isOfficial(source.url()) || !OfficialSources.isOfficial(officialUrl))
+            throw new IllegalArgumentException("Unapproved source or notice URL");
+        String organization = source.name();
+        String notificationNumber = notificationNumber(title);
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
+        String identity = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                .digest(officialUrl.trim().toLowerCase(Locale.ROOT).getBytes(StandardCharsets.UTF_8)));
+        String duplicateQuery = "SELECT id FROM job_postings WHERE official_url=? OR official_identity=?";
+        List<Object> duplicateArgs = new ArrayList<>(List.of(officialUrl, identity));
+        if (notificationNumber != null) {
+            duplicateQuery += " OR (lower(organization)=? AND lower(notification_number)=?)";
+            duplicateArgs.add(organization.toLowerCase(Locale.ROOT));
+            duplicateArgs.add(notificationNumber.toLowerCase(Locale.ROOT));
+        }
+        duplicateQuery += " LIMIT 1";
+        List<Long> existing = jdbc.query(duplicateQuery, (r, n) -> r.getLong(1), duplicateArgs.toArray());
+        if (!existing.isEmpty()) {
+            jdbc.update("UPDATE job_postings SET source_name=?,last_synced_at=?,"
+                            + "publication_status=CASE WHEN active=true AND publication_status<>'DETAILS_VERIFIED' "
+                            + "THEN 'OFFICIAL_NOTICE' ELSE publication_status END,"
+                            + "updated_at=? WHERE id=?",
+                    organization, now, now, existing.get(0));
+            return;
+        }
+        jdbc.update("INSERT INTO job_postings(title,organization,state_code,notification_number,official_url,details,"
+                        + "verified_on,active,updated_at,employment_type,source_name,last_synced_at,publication_status,"
+                        + "official_identity) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                title.substring(0, Math.min(title.length(), 300)), organization, source.stateCode(), notificationNumber,
+                officialUrl, "Refer to official notification.", LocalDate.now(ZoneId.of("Asia/Kolkata")), true, now,
+                employmentType(title), organization, now, "OFFICIAL_NOTICE", identity);
+    }
+
+    private static String notificationNumber(String title) {
+        var matcher = java.util.regex.Pattern.compile(
+                "(?i)\\b(?:advertisement|notification|advt\\.?)\\s*(?:no\\.?|number)\\s*[:#-]?\\s*([A-Z0-9][A-Z0-9/._-]{2,})")
+                .matcher(title);
+        return matcher.find() ? matcher.group(1).substring(0, Math.min(matcher.group(1).length(), 100)) : null;
+    }
+
+    private static String employmentType(String title) {
+        String text = title.toLowerCase(Locale.ROOT);
+        if (text.contains("walk-in") || text.contains("walk in")) return "WALK_IN";
+        if (text.contains("apprentice")) return "APPRENTICESHIP";
+        if (text.contains("intern")) return "INTERNSHIP";
+        if (text.contains("contract")) return "CONTRACT";
+        if (text.contains("temporary")) return "TEMPORARY";
+        if (text.contains("part-time") || text.contains("part time")) return "PART_TIME";
+        return "UNKNOWN";
+    }
+
+    private void record(String source, String result, int imported, int published, int pending, String note) {
+        jdbc.update("INSERT INTO official_sync_runs(source_name,checked_at,result,discovered_count,imported_count,published_count,pending_count,note) VALUES (?,?,?,?,?,?,?,?)",
+                source, LocalDateTime.now(ZoneOffset.UTC), result, imported, imported, published, pending, note);
     }
 
     record Notice(String title, String url) {}

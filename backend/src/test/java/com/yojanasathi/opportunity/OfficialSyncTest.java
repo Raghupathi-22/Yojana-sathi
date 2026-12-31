@@ -16,4 +16,15 @@ class OfficialSyncTest {
         byte[] malicious="<!DOCTYPE x [<!ENTITY x SYSTEM 'file:///etc/passwd'>]><rss>&x;</rss>".getBytes(StandardCharsets.UTF_8);
         assertThatThrownBy(()->OfficialSyncService.parseRss(malicious)).isInstanceOf(Exception.class);
     }
+
+    @Test void onlySpecificRecruitmentNoticesAreEligibleForAutomaticPublication() {
+        assertThat(OfficialSources.isRecruitmentNoticeTitle("Recruitment to the post of Staff Nurse - District Hospital"))
+                .isTrue();
+        assertThat(OfficialSources.isRecruitmentNoticeTitle("Advertisement No. 04/2026 for filling government posts"))
+                .isTrue();
+        assertThat(OfficialSources.isRecruitmentNoticeTitle("Schedule for Recruitment Tests and Interviews"))
+                .isFalse();
+        assertThat(OfficialSources.isRecruitmentNoticeTitle("Recruitment"))
+                .isFalse();
+    }
 }

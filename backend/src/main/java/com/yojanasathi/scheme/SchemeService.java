@@ -18,6 +18,15 @@ public class SchemeService {
 
     @Transactional(readOnly = true)
     public List<SchemeDto> search(Category category, String state, String q, boolean includeInactive) {
+        return search(category, state, q, includeInactive, 0, 50);
+    }
+
+    @Transactional(readOnly = true)
+    public List<SchemeDto> search(Category category, String state, String q, boolean includeInactive,
+                                  int page, int size) {
+        if (page < 0 || page > 1000 || size < 1 || size > 100) {
+            throw new IllegalArgumentException("Page must be 0-1000 and size must be 1-100");
+        }
         String query = q == null ? "" : q.trim().toLowerCase(java.util.Locale.ROOT);
         String stateCode = state == null ? "" : state.trim().toUpperCase(java.util.Locale.ROOT);
         // Dynamic in-memory filtering of the small curated catalogue avoids nullable enum JPQL bindings
@@ -27,9 +36,12 @@ public class SchemeService {
         return source.stream()
                 .filter(s -> category == null || s.getCategory() == category)
                 .filter(s -> stateCode.isEmpty() || s.getStateCode() == null || stateCode.equals(s.getStateCode()))
-                .filter(s -> query.isEmpty() || (s.getName() + " " + s.getShortDescription() + " " + s.getCode())
+                .filter(s -> query.isEmpty() || (s.getName() + " " + s.getShortDescription() + " "
+                        + s.getBenefitText() + " " + s.getCode())
                         .toLowerCase(java.util.Locale.ROOT).contains(query))
                 .sorted(java.util.Comparator.comparing(Scheme::getName))
+                .skip((long) page * size)
+                .limit(size)
                 .map(SchemeDto::from).toList();
     }
 

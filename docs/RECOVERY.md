@@ -26,8 +26,12 @@ Previous production symptoms: HTTP 503 on database endpoints, while metadata and
 
     .\mvnw.cmd test
 
-## Daily sync (no paid AI required)
-The backend runs at 06:00 and 18:00 India time by default. It checks configured official RSS/HTML pages, deduplicates notices and records outcomes. Admin web -> Official updates -> Run sync now, then review candidates, open the original notice, add or update the respective job/scheme and explicitly publish. Use OFFICIAL_SYNC_ENABLED=false to disable scheduled monitoring; OFFICIAL_SYNC_CRON overrides the schedule. No automatic official application or fabricated vacancies. Websites that are JavaScript-only or block requests are link-only or may report failures. Server-side outbound internet access and an active Railway service are required. Keep LLM_API_KEY unset to avoid paid LLM calls; the optional Python service uses its rule-based extraction and Java also has deterministic fallback.
+## Source synchronization (no paid AI required)
+On startup the backend starts an incremental source check in the background, protected by a database lease. Jobs are checked every six hours and schemes twice daily in Asia/Kolkata by default. Configure `OFFICIAL_SYNC_JOBS_CRON`, `OFFICIAL_SYNC_SCHEMES_CRON`, `OFFICIAL_SYNC_INITIAL_BACKFILL=false` or `OFFICIAL_SYNC_ENABLED=false` in Railway as needed. Trigger an immediate secured check from Admin → Official updates → Run sync now (`POST /api/admin/official-sync`); run history records imported, published and pending counts. Source failures are isolated and do not delete prior records.
+
+Configured ingestion adapters are UPSC advertisements HTML (central jobs) and the Hyderabad district recruitment page (Telangana). Both returned HTTP 200; the UPSC page exposed navigation rather than a verified live notice, and Hyderabad had no current notice anchors matching recruitment terms. PIB RSS redirected to a failing endpoint during verification, so it has been disabled as an ingestion adapter. TGPSC, APPSC, SSC, National Career Service, myScheme and Mahabubabad are link-only, not ingestion adapters. The read-only production API check on 2026-12-31 returned 3 public schemes, 0 Telangana jobs and 0 central jobs. No verified jobs were found in the checked source pages. This is explicitly partial coverage, not all-India coverage. District-by-district Telangana, Andhra Pradesh and wider state/central sources still need verified source-specific adapters; do not enable one until its current URL, structure and permitted access are checked.
+
+Specific job notice titles found on configured official HTML pages may publish automatically with `OFFICIAL_NOTICE` status. Optional fields remain unknown, application status is not marked open without supported dates, and ambiguous candidates remain pending review. Scheme records retain the official-reference and verification-date publication gate; RSS discoveries are review candidates and do not fabricate eligibility rules or benefits. Websites that are JavaScript-only or block requests remain link-only or report failures. Railway must allow outbound HTTPS to configured sites.
  
 Initial verified starter scheme records in V4 use official sources:
 - https://financialservices.gov.in/pradhan-mantri-jeevan-jyoti-bima-yojana-pmjjby
@@ -35,3 +39,8 @@ Initial verified starter scheme records in V4 use official sources:
 - https://nha.gov.in/img/resources/English_FAQs_related_to_the_benefits_for_senior_citizens.pdf
  
 Other original sample schemes remain in the DB for admin review and do not appear publicly without verification. This deliberately avoids promising stale or fabricated government benefits.
+
+### Deployment and APK
+Keep the existing Railway MySQL database and deploy from the repository root Dockerfile. Do not drop or recreate tables. V5 is additive and runs through the existing Flyway migration setup at startup. Set `OFFICIAL_SYNC_ENABLED=true`, `OFFICIAL_SYNC_INITIAL_BACKFILL=true`, both cron variables above and a strong `ADMIN_PASSWORD`. Inspect Railway logs and Admin → Official updates for actual per-source outcomes. No production database connection was provided to this workspace, so existing remote records and initial production counts could not be queried or changed.
+
+Build the emulator APK from the repository root with `.\gradlew.bat clean testDebugUnitTest assembleDebug "-PapiBaseUrl=https://<railway-api-domain>/"`. The APK is `app\build\outputs\apk\debug\app-debug.apk`. For Play Store publication, use the existing release signing credentials and a version code greater than the last uploaded release.

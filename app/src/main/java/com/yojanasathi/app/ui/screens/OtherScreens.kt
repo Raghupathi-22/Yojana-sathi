@@ -35,6 +35,7 @@ import com.yojanasathi.app.ui.AppViewModel
 import com.yojanasathi.app.ui.EmptyState
 import com.yojanasathi.app.ui.ErrorPanel
 import com.yojanasathi.app.ui.SkeletonList
+import com.yojanasathi.app.ui.Dropdown
 import com.yojanasathi.app.ui.theme.Teal
 
 @Composable
@@ -81,10 +82,19 @@ fun ChatScreen(vm: AppViewModel, onShowResults: () -> Unit) {
 
 @Composable
 fun BrowseScreen(vm: AppViewModel, latest: Boolean = false, onOpen: (SchemeMatch) -> Unit) {
-    LaunchedEffect(Unit) { if (!vm.browseLoaded) vm.searchSchemes(vm.browseQuery) }
+    LaunchedEffect(vm.homeState) { vm.searchSchemes(vm.browseQuery) }
+    val allCategories = stringResource(R.string.all_categories)
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         OutlinedTextField(vm.browseQuery, { vm.searchSchemes(it) }, label = { Text(stringResource(R.string.search)) },
             singleLine = true, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
+        StatePicker(vm)
+        Dropdown(
+            title = stringResource(R.string.scheme_category),
+            value = vm.browseCategory,
+            options = listOf("") + vm.meta?.categories.orEmpty(),
+            label = { it.ifBlank { allCategories } },
+            onSelect = vm::filterSchemes,
+        )
         if (vm.browseStale) Text(stringResource(R.string.showing_saved_data), style = MaterialTheme.typography.bodySmall)
         val state = vm.browseState
         when {
@@ -99,6 +109,13 @@ fun BrowseScreen(vm: AppViewModel, latest: Boolean = false, onOpen: (SchemeMatch
                     itemsIndexed(if (latest) vm.browseResults.sortedByDescending { it.lastVerifiedOn.orEmpty() + it.updatedAt.orEmpty() } else vm.browseResults, key = { _, s -> s.id }) { _, scheme ->
                         val match = SchemeMatch(scheme, emptyList(), emptyList())
                         com.yojanasathi.app.ui.SchemeCard(match) { onOpen(match) }
+                    }
+                    item {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            TextButton(onClick = { vm.pageSchemes(vm.browsePage - 1) }, enabled = vm.browsePage > 0) { Text("←") }
+                            Text("${vm.browsePage + 1}")
+                            TextButton(onClick = { vm.pageSchemes(vm.browsePage + 1) }, enabled = vm.browseResults.size == 50) { Text("→") }
+                        }
                     }
                 }
             }

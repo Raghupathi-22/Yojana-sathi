@@ -17,6 +17,10 @@
     <string name="income">Family yearly income (Rs)</string>
     <string name="occupation">Work / occupation</string>
     <string name="category">Social category</string>
+    <string name="scheme_category">Scheme category</string>
+    <string name="eligibility_disclaimer">This is an initial eligibility match only. Final approval is determined by the responsible government agency.</string>
+    <string name="all_categories">All categories</string>
+    <string name="all_states">All states</string>
     <string name="area">Where do you live?</string>
     <string name="disability">Person with disability</string>
     <string name="show_schemes">Show my schemes</string>
@@ -112,7 +116,7 @@
     <string name="job_save">Save</string>
     <string name="job_no_saved">No saved jobs on this page.</string>
     <string name="job_none">No verified listings yet. Check the official sources below.</string>
-    <string name="job_confirm">Confirm in official notice</string>
+    <string name="job_confirm">Refer to official notification.</string>
     <string name="job_view">View details</string>
     <string name="job_deadline">Last date</string>
     <string name="job_official_sources">Official recruitment portals</string>
@@ -121,6 +125,9 @@
     <string name="job_notice">Official notification</string>
     <string name="job_vacancies">Vacancies</string>
     <string name="job_qualification">Qualification</string>
+    <string name="job_source">Official source</string>
+    <string name="job_type">Employment type</string>
+    <string name="job_category">Job category</string>
     <string name="job_age">Age requirements</string>
     <string name="job_pay">Pay scale</string>
     <string name="job_fee">Application fee</string>

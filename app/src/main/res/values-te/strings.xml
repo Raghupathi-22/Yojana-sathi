@@ -16,6 +16,10 @@
     <string name="income">కుటుంబ వార్షిక ఆదాయం (రూ)</string>
     <string name="occupation">పని / వృత్తి</string>
     <string name="category">సామాజిక వర్గం</string>
+    <string name="scheme_category">పథకం వర్గం</string>
+    <string name="eligibility_disclaimer">ఇది ప్రాథమిక అర్హత సరిపోలిక మాత్రమే. తుది ఆమోదాన్ని సంబంధిత ప్రభుత్వ సంస్థ నిర్ణయిస్తుంది.</string>
+    <string name="all_categories">అన్ని వర్గాలు</string>
+    <string name="all_states">అన్ని రాష్ట్రాలు</string>
     <string name="area">మీరు ఎక్కడ నివసిస్తున్నారు?</string>
     <string name="disability">దివ్యాంగులు</string>
     <string name="show_schemes">నా పథకాలు చూపించు</string>
@@ -111,7 +115,7 @@
     <string name="job_save">సేవ్</string>
     <string name="job_no_saved">ఈ పేజీలో సేవ్ చేసిన ఉద్యోగాలు లేవు.</string>
     <string name="job_none">ఇంకా ధృవీకరించిన ఉద్యోగాలు లేవు. దిగువ అధికారిక వెబ్‌సైట్లు చూడండి.</string>
-    <string name="job_confirm">అధికారిక ప్రకటన చూడండి</string>
+    <string name="job_confirm">అధికారిక నోటిఫికేషన్‌ను చూడండి.</string>
     <string name="job_view">వివరాలు చూడండి</string>
     <string name="job_deadline">చివరి తేదీ</string>
     <string name="job_official_sources">అధికారిక నియామక వెబ్‌సైట్లు</string>
@@ -120,6 +124,9 @@
     <string name="job_notice">అధికారిక ప్రకటన</string>
     <string name="job_vacancies">ఖాళీలు</string>
     <string name="job_qualification">విద్యార్హత</string>
+    <string name="job_source">అధికారిక మూలం</string>
+    <string name="job_type">ఉద్యోగ రకం</string>
+    <string name="job_category">ఉద్యోగ వర్గం</string>
     <string name="job_age">వయోపరిమితి</string>
     <string name="job_pay">వేతనం</string>
     <string name="job_fee">దరఖాస్తు రుసుము</string>

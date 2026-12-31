@@ -70,7 +70,7 @@ $env:DB_URL = "jdbc:mysql://localhost:3306/yojanasathi?useSSL=false&allowPublicK
 $env:DB_USERNAME = "yojanasathi"; $env:DB_PASSWORD = "..."
 .\mvnw spring-boot:run
 ```
-Flyway creates the tables and loads 16 sample schemes automatically.
+Flyway creates the tables and loads 16 starter scheme records. Only records with an official reference and verification date appear in the public catalogue; the current seed migration verifies three, while unverified starters remain non-public for admin review.
 
 MySQL one-time setup:
 ```sql
@@ -159,6 +159,11 @@ The root [Dockerfile](Dockerfile) packages the Spring Boot backend **and** the P
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5500,...` | Allowed web origins (comma-separated) |
 | `AI_SERVICE_URL` | `http://localhost:8000` | Python AI service |
 | `AI_TIMEOUT_MS` | `15000` | AI call timeout |
+| `OFFICIAL_SYNC_ENABLED` | `true` | Enable source synchronization |
+| `OFFICIAL_SYNC_INITIAL_BACKFILL` | `true` | Start an incremental source check in the background after startup |
+| `OFFICIAL_SYNC_JOBS_CRON` | `0 0 */6 * * *` | Jobs schedule (Asia/Kolkata) |
+| `OFFICIAL_SYNC_SCHEMES_CRON` | `0 0 6,18 * * *` | Schemes schedule (Asia/Kolkata) |
+| `OFFICIAL_SYNC_SOURCE_DELAY_MS` | `1000` | Minimum delay before each source request |
 
 ---
 
@@ -168,7 +173,10 @@ The root [Dockerfile](Dockerfile) packages the Spring Boot backend **and** the P
 | Method | Path | Description |
 |---|---|---|
 | GET | `/api/meta` | States, occupations, categories (for forms) |
-| GET | `/api/schemes?q=&category=&state=` | Active schemes (central + given state) |
+| GET | `/api/schemes?q=&category=&state=&page=&size=` | Active schemes (central + given state), array response retained |
+| GET | `/api/jobs?scope=&state=&q=&page=&size=&district=&qualification=&employmentType=&jobCategory=&status=` | Published official notices, paged as an array |
+| GET | `/api/jobs/{id}` | Official job notice details |
+| GET | `/api/jobs/sources?scope=&state=` | Configured official recruitment links |
 | GET | `/api/schemes/{id}` | Scheme details |
 | POST | `/api/eligibility/check` | Profile → matching schemes, reasons, benefit summary. Header `X-Client: web\|android` |
 | POST | `/api/chat` | `{message, language, profile}` → AI reply + updated profile (+ results when complete) |
@@ -186,6 +194,7 @@ The root [Dockerfile](Dockerfile) packages the Spring Boot backend **and** the P
 | GET | `/api/admin/applications?status=&page=&size=` | Paged applications |
 | PATCH | `/api/admin/applications/{id}` | Update status / notes |
 | POST | `/api/admin/ai/scheme-draft` | Guideline text → draft scheme |
+| POST | `/api/admin/official-sync` | Start a secured background sync |
 
 Example:
 ```bash
@@ -196,15 +205,23 @@ curl -X POST http://localhost:8080/api/eligibility/check -H "Content-Type: appli
 ### AI service (internal)
 `POST /v1/extract-profile`, `POST /v1/reply`, `POST /v1/scheme-draft`, `GET /health`
 
+The source monitor checks configured official RSS/HTML sources only. Specifically titled job notices from configured official HTML sources can be published with an `OFFICIAL_NOTICE` marker; ambiguous records remain in the admin review queue, and unknown details are not inferred. This is not comprehensive all-India coverage. See [docs/RECOVERY.md](docs/RECOVERY.md) for the current adapters and observed limitations.
+
 ---
 
 ## Tests
 
 ```powershell
-cd backend;    .\mvnw test                              # 12 tests: eligibility rules + full API with H2 (MySQL mode)
-cd ai-service; .venv\Scripts\python -m pytest -q        # 9 tests: en/hi/te extraction, replies, scheme drafts
-.\gradlew testDebugUnitTest                                 # unit tests
+cd backend
+.\mvnw.cmd clean test
+cd ..
+cd ai-service
+.venv\Scripts\python -m pytest tests -q
+cd ..
+.\gradlew.bat clean testDebugUnitTest assembleDebug
 ```
+
+The backend integration suite runs Flyway V1–V5 against H2 in MySQL mode; run `.\mvnw.cmd clean package` separately for the packaged artifact.
 
 ---
 

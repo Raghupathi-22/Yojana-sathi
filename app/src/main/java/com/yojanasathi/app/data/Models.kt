@@ -10,6 +10,7 @@ data class Meta(
     val occupations: List<String>?,
     val socialCategories: List<String>?,
     val areaTypes: List<String>?,
+    val categories: List<String>? = null,
 )
 
 data class Scheme(
@@ -90,6 +91,8 @@ data class JobPosting(
     val notificationNumber: String?, val vacancies: Int?, val qualification: String?,
     val ageRequirements: String?, val payScale: String?, val applicationFee: String?,
     val startDate: String?, val deadline: String?, val selectionProcess: String?,
-    val details: String?, val officialUrl: String?, val applyUrl: String?, val verifiedOn: String?, val status: String?
+    val details: String?, val officialUrl: String?, val applyUrl: String?, val verifiedOn: String?, val status: String?,
+    val district: String? = null, val jobCategory: String? = null, val employmentType: String? = null,
+    val sourceName: String? = null, val lastSyncedAt: String? = null, val publicationStatus: String? = null
 )
 data class OfficialSource(val name: String?, val stateCode: String?, val kind: String?, val url: String?, val feedType: String?)

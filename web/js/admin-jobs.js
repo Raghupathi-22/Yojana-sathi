@@ -22,7 +22,7 @@ async function loadOfficialUpdates(){
  await guarded(async()=>{
   const [updates,runs]=await Promise.all([call.get('/api/admin/official-updates'),call.get('/api/admin/official-sync')]);
   const get=(r,k)=>r[k]??r[k.toUpperCase()]??'';
-  $('sync-history').innerHTML=runs.map(r=>`<p>${esc(get(r,'source_name'))} · ${esc(get(r,'result'))} · ${esc(get(r,'checked_at'))} · ${esc(get(r,'discovered_count'))} discovered</p>`).join('')||'<p>No runs recorded. Run sync now or wait for the daily schedule.</p>';
+  $('sync-history').innerHTML=runs.map(r=>`<p>${esc(get(r,'source_name'))} · ${esc(get(r,'result'))} · ${esc(get(r,'checked_at'))} · ${esc(get(r,'imported_count'))} imported · ${esc(get(r,'published_count'))} published · ${esc(get(r,'pending_count'))} pending</p>`).join('')||'<p>No runs recorded. Run sync now or wait for the daily schedule.</p>';
   $('update-list').innerHTML=updates.map(r=>`<article class="scheme"><span class="tag">${esc(get(r,'kind'))} · ${esc(get(r,'review_status'))}</span><h3>${esc(get(r,'title'))}</h3><p>${esc(get(r,'source_name'))}</p><a href="${esc(safeUrl(get(r,'official_url')))}" target="_blank" rel="noopener noreferrer">Open official source ↗</a>
   <div class="actions">${get(r,'kind')==='JOB'?`<button class="btn secondary" data-draft-job="${esc(get(r,'id'))}">Create job draft</button>`:''}
   <button class="btn secondary" data-review-id="${esc(get(r,'id'))}" data-review-status="REVIEWED">Mark reviewed</button><button class="btn danger" data-review-id="${esc(get(r,'id'))}" data-review-status="REJECTED">Reject</button></div></article>`).join('')||'<p>No discovered updates.</p>';
@@ -39,7 +39,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   e.preventDefault(); const f=e.currentTarget;
   const obj=Object.fromEntries(new FormData(f).entries());
   const id=obj.id;delete obj.id;
-  for(const key of ['stateCode','notificationNumber','qualification','ageRequirements','payScale','applicationFee','startDate','deadline','selectionProcess','details','applyUrl'])obj[key]=valOrNull(obj[key]||'');
+  for(const key of ['stateCode','district','jobCategory','employmentType','notificationNumber','qualification','ageRequirements','payScale','applicationFee','startDate','deadline','selectionProcess','details','applyUrl'])obj[key]=valOrNull(obj[key]||'');
   obj.vacancies=obj.vacancies===''?null:Number(obj.vacancies);
   obj.active=f.active.checked;
   try{await (id?call.put('/api/admin/jobs/'+id,obj):call.post('/api/admin/jobs',obj));f.reset();f.elements.namedItem('id').value='';notice('job-admin-message','Saved','info');loadAdminJobs()}catch(err){notice('job-admin-message',err.message)}

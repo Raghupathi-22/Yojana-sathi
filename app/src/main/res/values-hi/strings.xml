@@ -16,6 +16,10 @@
     <string name="income">परिवार की सालाना आय (रु)</string>
     <string name="occupation">काम / पेशा</string>
     <string name="category">सामाजिक वर्ग</string>
+    <string name="scheme_category">योजना की श्रेणी</string>
+    <string name="eligibility_disclaimer">यह केवल शुरुआती पात्रता मिलान है। अंतिम स्वीकृति संबंधित सरकारी विभाग तय करता है।</string>
+    <string name="all_categories">सभी श्रेणियाँ</string>
+    <string name="all_states">सभी राज्य</string>
     <string name="area">आप कहाँ रहते हैं?</string>
     <string name="disability">दिव्यांग व्यक्ति</string>
     <string name="show_schemes">मेरी योजनाएँ दिखाएँ</string>
@@ -111,7 +115,7 @@
     <string name="job_save">सहेजें</string>
     <string name="job_no_saved">इस पृष्ठ पर कोई सहेजी नौकरी नहीं।</string>
     <string name="job_none">अभी सत्यापित सूचियाँ नहीं हैं। नीचे आधिकारिक स्रोत देखें।</string>
-    <string name="job_confirm">आधिकारिक सूचना देखें</string>
+    <string name="job_confirm">आधिकारिक अधिसूचना देखें।</string>
     <string name="job_view">विवरण देखें</string>
     <string name="job_deadline">अंतिम तिथि</string>
     <string name="job_official_sources">आधिकारिक भर्ती पोर्टल</string>
@@ -120,6 +124,9 @@
     <string name="job_notice">आधिकारिक सूचना</string>
     <string name="job_vacancies">रिक्तियाँ</string>
     <string name="job_qualification">योग्यता</string>
+    <string name="job_source">आधिकारिक स्रोत</string>
+    <string name="job_type">रोज़गार का प्रकार</string>
+    <string name="job_category">नौकरी की श्रेणी</string>
     <string name="job_age">आयु सीमा</string>
     <string name="job_pay">वेतनमान</string>
     <string name="job_fee">आवेदन शुल्क</string>

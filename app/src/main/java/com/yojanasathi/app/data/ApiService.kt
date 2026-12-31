@@ -15,7 +15,12 @@ import java.util.concurrent.TimeUnit
 
 interface ApiService {
     @GET("api/jobs")
-    suspend fun jobs(@Query("scope") scope: String, @Query("state") state: String?, @Query("q") q: String?, @Query("page") page: Int): List<JobPosting>
+    suspend fun jobs(
+        @Query("scope") scope: String, @Query("state") state: String?, @Query("q") q: String?,
+        @Query("page") page: Int, @Query("employmentType") employmentType: String?,
+        @Query("jobCategory") jobCategory: String?, @Query("district") district: String?,
+        @Query("qualification") qualification: String?, @Query("status") status: String?
+    ): List<JobPosting>
 
     @GET("api/jobs/sources")
     suspend fun jobSources(@Query("scope") scope: String, @Query("state") state: String?): List<OfficialSource>
@@ -24,7 +29,10 @@ interface ApiService {
     suspend fun meta(): Meta
 
     @GET("api/schemes")
-    suspend fun schemes(@Query("q") q: String?, @Query("state") state: String?): List<Scheme>
+    suspend fun schemes(
+        @Query("q") q: String?, @Query("state") state: String?, @Query("page") page: Int,
+        @Query("size") size: Int, @Query("category") category: String?
+    ): List<Scheme>
 
     @Headers("X-Client: android")
     @POST("api/eligibility/check")

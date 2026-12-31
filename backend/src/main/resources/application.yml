@@ -37,7 +37,10 @@ management:
 app:
   sync:
     enabled: ${OFFICIAL_SYNC_ENABLED:true}
-    cron: "${OFFICIAL_SYNC_CRON:0 0 6,18 * * *}"
+    initial-backfill-enabled: ${OFFICIAL_SYNC_INITIAL_BACKFILL:true}
+    jobs-cron: "${OFFICIAL_SYNC_JOBS_CRON:0 0 */6 * * *}"
+    schemes-cron: "${OFFICIAL_SYNC_SCHEMES_CRON:0 0 6,18 * * *}"
+    source-delay-ms: ${OFFICIAL_SYNC_SOURCE_DELAY_MS:1000}
   flyway:
     adopt-existing-schema: ${FLYWAY_ADOPT_EXISTING_SCHEMA:false}
   admin:
